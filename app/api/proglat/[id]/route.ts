@@ -29,7 +29,7 @@ export async function GET(
     where: { id },
     include: {
       topics: {
-        orderBy: [{ code: "asc" }, { title: "asc" }],
+        orderBy: [{ sortOrder: "asc" }, { code: "asc" }, { title: "asc" }],
       },
     },
   });
@@ -99,6 +99,7 @@ export async function PATCH(
         jenisUnitId?: string | null;
       };
       deleteTopicId?: string;
+      reorderTopicIds?: string[];
     };
 
     const ipAddress = extractClientIp(req.headers);
@@ -474,6 +475,36 @@ export async function PATCH(
         success: true,
         data: refreshed,
         message: `Unit kompetensi "${targetTopic.title}" berhasil dihapus.`,
+      });
+    }
+
+    // 5. Reorder urutan unit kompetensi
+    if (Array.isArray(body.reorderTopicIds) && body.reorderTopicIds.length > 0) {
+      const validIds = new Set(existing.topics.map((t) => t.id));
+      const orderedIds = body.reorderTopicIds.filter((tid) => validIds.has(tid));
+
+      await prisma.$transaction(
+        orderedIds.map((tid, idx) =>
+          prisma.proglatTopic.update({
+            where: { id: tid },
+            data: { sortOrder: idx },
+          })
+        )
+      );
+
+      const refreshed = await prisma.proglatProgram.findUnique({
+        where: { id },
+        include: {
+          topics: {
+            orderBy: [{ sortOrder: "asc" }, { code: "asc" }, { title: "asc" }],
+          },
+        },
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: refreshed,
+        message: "Urutan unit kompetensi berhasil diperbarui.",
       });
     }
 

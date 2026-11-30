@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { canUserAccessMenu } from "@/lib/rbac";
 import { catatLogAktivitas, extractClientIp } from "@/lib/audit";
 import type { ProglatOriginalSnapshot } from "@/lib/proglat-types";
+import { toUserFriendlyMessage } from "@/lib/error-messages";
 
 interface SaveTopicInput {
   id?: string;
@@ -117,7 +118,7 @@ export async function POST(req: NextRequest) {
 
     const normalizedTopics = topicsInput
       .filter((t) => Boolean(t?.title?.trim()))
-      .map((t) => ({
+      .map((t, idx) => ({
         id: t.id?.trim() || randomUUID(),
         programId: prog.id,
         code: t.code ? String(t.code).trim() : null,
@@ -135,6 +136,7 @@ export async function POST(req: NextRequest) {
           t.skkniUnitId && validSkkniUnitIdSet.has(t.skkniUnitId.trim())
             ? t.skkniUnitId.trim()
             : null,
+        sortOrder: idx,
         isManualEdited: Boolean(t.isManualEdited),
       }));
 
@@ -242,10 +244,10 @@ export async function POST(req: NextRequest) {
     console.error("[API PROGLAT SAVE] Error:", error);
     return NextResponse.json(
       {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Gagal menyimpan data Program Pelatihan.",
+        message: toUserFriendlyMessage(
+          error,
+          "Gagal menyimpan data Program Pelatihan. Silakan coba beberapa saat lagi."
+        ),
       },
       { status: 500 }
     );

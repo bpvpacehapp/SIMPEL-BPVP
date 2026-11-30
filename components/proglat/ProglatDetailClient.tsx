@@ -18,6 +18,7 @@ import {
 } from "@/lib/proglat-types";
 import {
   IconArrowLeftFill,
+  IconBarsFill,
   IconBookFill,
   IconCheckCircleFill,
   IconCloseFill,
@@ -86,12 +87,14 @@ interface ProglatDetailClientProps {
   initialProgram: ProglatProgramDetail;
   jenisUnitOptions: JenisUnitOption[];
   userRole: Role;
+  backHref?: string;
 }
 
 export function ProglatDetailClient({
   initialProgram,
   jenisUnitOptions,
   userRole,
+  backHref = "/administrasi/program-pelatihan",
 }: ProglatDetailClientProps) {
   const canEdit = userRole !== "USER";
   const { showToast } = useToast();
@@ -115,6 +118,8 @@ export function ProglatDetailClient({
       )
   );
   const [savingTopicId, setSavingTopicId] = useState<string | null>(null);
+  const [dragTopicIdx, setDragTopicIdx] = useState<number | null>(null);
+  const [reordering, setReordering] = useState(false);
 
   // Modal Tambah Unit dari SKKNI (`skkni_units`)
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -357,6 +362,63 @@ export function ProglatDetailClient({
     }
   };
 
+  const handlePersistTopicOrder = async (nextTopics: ProglatTopicDetail[]) => {
+    setProgram((prev) => ({ ...prev, topics: nextTopics }));
+    setReordering(true);
+    try {
+      const res = await fetch(`/api/proglat/${program.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reorderTopicIds: nextTopics.map((t) => t.id),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message || "Gagal memperbarui urutan unit.");
+      }
+      if (json.data) {
+        setProgram(json.data);
+      }
+    } catch (error) {
+      showToast({
+        type: "error",
+        title: "Gagal Mengubah Urutan",
+        message:
+          error instanceof Error
+            ? error.message
+            : "Gagal memperbarui urutan unit kompetensi.",
+      });
+    } finally {
+      setReordering(false);
+    }
+  };
+
+  const handleDragEnterTopic = (targetIndex: number) => {
+    if (
+      topicSearch.trim() ||
+      dragTopicIdx === null ||
+      dragTopicIdx === targetIndex
+    ) {
+      return;
+    }
+    setProgram((prev) => {
+      const next = [...prev.topics];
+      const [moved] = next.splice(dragTopicIdx, 1);
+      next.splice(targetIndex, 0, moved);
+      return { ...prev, topics: next };
+    });
+    setDragTopicIdx(targetIndex);
+  };
+
+  const handleDragEndTopic = () => {
+    if (dragTopicIdx === null) return;
+    setDragTopicIdx(null);
+    if (!topicSearch.trim()) {
+      void handlePersistTopicOrder(program.topics);
+    }
+  };
+
   const handleDeleteTopic = async () => {
     if (!deleteTargetTopic) return;
     setDeletingTopic(true);
@@ -435,7 +497,7 @@ export function ProglatDetailClient({
         <div className="space-y-2">
           <div>
             <Link
-              href="/administrasi/program-pelatihan"
+              href={backHref}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-black shadow-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
             >
               <IconArrowLeftFill className="h-4 w-4" />
@@ -668,7 +730,11 @@ export function ProglatDetailClient({
             <table className="w-full border-collapse text-[13px]">
               <thead className="bg-slate-100 text-[13.5px] font-bold text-black dark:bg-slate-800 dark:text-white">
                 <tr>
-                  <th className="w-10 border-b border-slate-200 px-2 py-3 text-center dark:border-slate-700">
+                  {canEdit && !topicSearch.trim() && (
+                    <th className="w-10 border-b border-slate-200 px-2 py-3 text-center dark:border-slate-700" aria-label="Geser Urutan">
+                    </th>
+                  )}
+                  <th className="w-12 border-b border-slate-200 px-2 py-3 text-center dark:border-slate-700">
                     No
                   </th>
                   <th className="w-32 border-b border-slate-200 px-2 py-3 text-center dark:border-slate-700">
@@ -694,7 +760,7 @@ export function ProglatDetailClient({
                 {filteredTopics.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={canEdit ? 6 : 5}
+                      colSpan={(canEdit ? 6 : 5) + (canEdit && !topicSearch.trim() ? 1 : 0)}
                       className="px-4 py-10 text-center text-black dark:text-slate-300"
                     >
                       Belum ada unit kompetensi.
@@ -704,8 +770,32 @@ export function ProglatDetailClient({
                   filteredTopics.map((topic, idx) => (
                     <tr
                       key={topic.id}
-                      className="border-b border-slate-200/80 align-top odd:bg-white even:bg-slate-50/90 dark:border-slate-800 dark:odd:bg-slate-900 dark:even:bg-slate-800/50"
+                      draggable={canEdit && !topicSearch.trim() && !reordering}
+                      onDragStart={(e) => {
+                        setDragTopicIdx(idx);
+                        e.dataTransfer.effectAllowed = "move";
+                      }}
+                      onDragEnter={() => handleDragEnterTopic(idx)}
+                      onDragOver={(e) => {
+                        if (canEdit && !topicSearch.trim()) e.preventDefault();
+                      }}
+                      onDragEnd={handleDragEndTopic}
+                      className={`border-b border-slate-200/80 align-top transition-all duration-150 dark:border-slate-800 ${
+                        dragTopicIdx === idx
+                          ? "bg-blue-50/90 opacity-60 ring-1 ring-blue-400 dark:bg-blue-950/60"
+                          : "odd:bg-white even:bg-slate-50/90 dark:odd:bg-slate-900 dark:even:bg-slate-800/50"
+                      }`}
                     >
+                      {canEdit && !topicSearch.trim() && (
+                        <td className="px-2 py-3 text-center">
+                          <span
+                            title="Seret untuk menggeser urutan"
+                            className="inline-flex cursor-grab active:cursor-grabbing items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-black dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-white"
+                          >
+                            <IconBarsFill className="h-4 w-4" />
+                          </span>
+                        </td>
+                      )}
                       <td className="px-2 py-3 text-center font-normal text-black dark:text-slate-200">
                         {idx + 1}
                       </td>

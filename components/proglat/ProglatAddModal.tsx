@@ -10,6 +10,11 @@ import {
 import { useToast } from "@/components/providers/ToastProvider";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import {
+  safeParseJson,
+  toExternalApiFriendlyMessage,
+  toUserFriendlyMessage,
+} from "@/lib/error-messages";
+import {
   formatPublishDate,
   getProglatTypeBadgeClass,
   getProgramTypeOptions,
@@ -17,12 +22,15 @@ import {
   type ProglatOriginalSnapshot,
 } from "@/lib/proglat-types";
 import {
+  IconArrowLeftFill,
+  IconBarsFill,
   IconBookFill,
   IconCheckCircleFill,
   IconCloseFill,
   IconDocumentFill,
   IconEyeFill,
   IconPlusFill,
+  IconRefreshFill,
   IconSearchFill,
   IconTrashFill,
 } from "@/components/icons/FilledIcons";
@@ -135,6 +143,8 @@ export function ProglatAddModal({
     >
   >(new Map());
 
+  const [dragTopicIdx, setDragTopicIdx] = useState<number | null>(null);
+
   // Step 2: Draft review & edit state
   const [selectedProgram, setSelectedProgram] =
     useState<SearchProgramResult | null>(null);
@@ -226,10 +236,15 @@ export function ProglatAddModal({
           cache: "no-store",
           signal: controller.signal,
         });
-        const json = await res.json();
-        if (!res.ok) {
+        const json = await safeParseJson<{
+          message?: string;
+          data?: SearchProgramSummary[];
+          totalFromApi?: number;
+        }>(res);
+        if (!res.ok || !json) {
           throw new Error(
-            json.message || "Gagal mencari data pada API Proglat Kemnaker."
+            json?.message ||
+              "Saat ini tidak dapat mengambil data dari web resmi Proglat Kemnaker karena layanan eksternal sedang bermasalah. Silakan coba beberapa saat lagi."
           );
         }
         const data: SearchProgramSummary[] = json.data || [];
@@ -244,9 +259,7 @@ export function ProglatAddModal({
       } catch (err) {
         if ((err as Error).name === "AbortError") return;
         setSearchError(
-          err instanceof Error
-            ? err.message
-            : "Gagal menghubungi server API Proglat."
+          toExternalApiFriendlyMessage(err, "web resmi Proglat Kemnaker")
         );
       } finally {
         setSearching(false);
@@ -371,8 +384,10 @@ export function ProglatAddModal({
       setShowAddSkkniBox(false);
       setStep("review");
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Gagal memuat detail program.";
+      const msg = toExternalApiFriendlyMessage(
+        err,
+        "web resmi Proglat Kemnaker"
+      );
       setSearchError(msg);
       showToast({
         type: "error",
@@ -461,6 +476,18 @@ export function ProglatAddModal({
     setHasModifiedDraft(true);
   };
 
+  const handleDragEnterTopic = (targetIndex: number) => {
+    if (dragTopicIdx === null || dragTopicIdx === targetIndex) return;
+    setDraftTopics((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(dragTopicIdx, 1);
+      next.splice(targetIndex, 0, moved);
+      return next;
+    });
+    setDragTopicIdx(targetIndex);
+    setHasModifiedDraft(true);
+  };
+
   const handleProceedToConfirm = () => {
     if (!draftTitle.trim()) {
       showToast({
@@ -513,9 +540,9 @@ export function ProglatAddModal({
           isManualEdited: hasModifiedDraft || changedSummary,
         }),
       });
-      const json = await res.json();
+      const json = await safeParseJson<{ message?: string }>(res);
       if (!res.ok) {
-        throw new Error(json.message || "Gagal menyimpan program pelatihan.");
+        throw new Error(json?.message || "Gagal menyimpan program pelatihan.");
       }
 
       onSaved(draftTitle.trim());
@@ -524,10 +551,10 @@ export function ProglatAddModal({
       showToast({
         type: "error",
         title: "Gagal Menyimpan Program",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Terjadi kesalahan saat menyimpan ke database lokal.",
+        message: toUserFriendlyMessage(
+          error,
+          "Terjadi kesalahan saat menyimpan data program pelatihan."
+        ),
       });
     } finally {
       setSaving(false);
@@ -561,6 +588,19 @@ export function ProglatAddModal({
         {/* Header Modal */}
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
           <div className="flex items-center gap-3">
+            {step === "review" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("search");
+                  setShowValidationErrors(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-black shadow-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700 cursor-pointer"
+              >
+                <IconArrowLeftFill className="h-4 w-4" />
+                Kembali
+              </button>
+            )}
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-800 text-white dark:bg-blue-600">
               <IconBookFill className="h-5 w-5" />
             </div>
@@ -615,13 +655,16 @@ export function ProglatAddModal({
               </div>
 
               <div className="mt-2 flex items-center justify-between text-[12px] text-black dark:text-slate-300">
-                <span>
+                <span className="inline-flex items-center gap-2">
+                  {(searching || loadingDetailId) && (
+                    <IconRefreshFill className="h-3.5 w-3.5 animate-spin text-blue-600 shrink-0" />
+                  )}
                   {loadingDetailId
-                    ? "Memuat detail unit kompetensi program..."
+                    ? "Sedang mengambil detail unit kompetensi program..."
                     : query.trim().length === 1
                       ? "Ketik minimal 2 karakter untuk mulai mencari..."
                       : searching
-                        ? "Mencari data program..."
+                        ? "Sedang mencari data program dari server..."
                         : `Menampilkan ${searchResults.length} dari ${totalFromApi.toLocaleString("id-ID")} program tersedia`}
                 </span>
                 <span>Ketik kata kunci untuk mencari program lain</span>
@@ -635,11 +678,21 @@ export function ProglatAddModal({
 
               <ComboboxOptions
                 static
-                className="mt-3 max-h-[320px] flex-1 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-200/80 dark:border-slate-800 dark:bg-slate-950 dark:divide-slate-800"
+                className="relative mt-3 max-h-[320px] flex-1 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-200/80 dark:border-slate-800 dark:bg-slate-950 dark:divide-slate-800"
               >
-                {searching && searchResults.length === 0 ? (
-                  <div className="px-4 py-10 text-center text-[13px] text-black dark:text-slate-300">
-                    Memuat daftar program...
+                {loadingDetailId ? (
+                  <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-12 text-center text-[13px] text-black dark:text-slate-300">
+                    <IconRefreshFill className="h-7 w-7 animate-spin text-blue-600" />
+                    <span className="font-semibold">
+                      Mengambil detail program dan unit kompetensi...
+                    </span>
+                  </div>
+                ) : searching ? (
+                  <div className="flex flex-col items-center justify-center gap-2.5 px-4 py-12 text-center text-[13px] text-black dark:text-slate-300">
+                    <IconRefreshFill className="h-7 w-7 animate-spin text-blue-600" />
+                    <span className="font-semibold">
+                      Sedang mengambil daftar program...
+                    </span>
                   </div>
                 ) : searchResults.length === 0 ? (
                   <div className="px-4 py-10 text-center text-[13px] text-black dark:text-slate-300">
@@ -831,6 +884,8 @@ export function ProglatAddModal({
                   <table className="w-full border-collapse text-[13px]">
                     <thead className="sticky top-0 z-10 bg-slate-100 text-[13px] font-bold text-black dark:bg-slate-800 dark:text-white">
                       <tr>
+                        <th className="w-10 border-b border-slate-200 px-2 py-2.5 text-center dark:border-slate-700" aria-label="Geser Urutan">
+                        </th>
                         <th className="w-10 border-b border-slate-200 px-2 py-2.5 text-center dark:border-slate-700">
                           No
                         </th>
@@ -855,7 +910,7 @@ export function ProglatAddModal({
                       {draftTopics.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={6}
+                            colSpan={7}
                             className="px-4 py-8 text-center text-black dark:text-slate-300"
                           >
                             Belum ada unit kompetensi. Gunakan tombol Tambah
@@ -871,12 +926,30 @@ export function ProglatAddModal({
                           return (
                             <tr
                               key={topic.id}
-                              className={`border-b border-slate-200/80 align-top dark:border-slate-800 ${
-                                isMissingJenis
-                                  ? "bg-rose-50/90 dark:bg-rose-950/40"
-                                  : "odd:bg-white even:bg-slate-50/90 dark:odd:bg-slate-900 dark:even:bg-slate-800/50"
+                              draggable
+                              onDragStart={(e) => {
+                                setDragTopicIdx(idx);
+                                e.dataTransfer.effectAllowed = "move";
+                              }}
+                              onDragEnter={() => handleDragEnterTopic(idx)}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDragEnd={() => setDragTopicIdx(null)}
+                              className={`border-b border-slate-200/80 align-top transition-all duration-150 dark:border-slate-800 ${
+                                dragTopicIdx === idx
+                                  ? "bg-blue-50/90 opacity-60 ring-1 ring-blue-400 dark:bg-blue-950/60"
+                                  : isMissingJenis
+                                    ? "bg-rose-50/90 dark:bg-rose-950/40"
+                                    : "odd:bg-white even:bg-slate-50/90 dark:odd:bg-slate-900 dark:even:bg-slate-800/50"
                               }`}
                             >
+                              <td className="px-2 py-2.5 text-center">
+                                <span
+                                  title="Seret untuk menggeser urutan"
+                                  className="inline-flex cursor-grab active:cursor-grabbing items-center justify-center rounded p-1 text-slate-400 hover:bg-slate-200/70 hover:text-black dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-white"
+                                >
+                                  <IconBarsFill className="h-4 w-4" />
+                                </span>
+                              </td>
                               <td className="px-2 py-2.5 text-center text-black dark:text-slate-200">
                                 {idx + 1}
                               </td>
@@ -987,16 +1060,7 @@ export function ProglatAddModal({
             </div>
 
             {/* Footer Step 2 */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-              <button
-                type="button"
-                onClick={() => setStep("search")}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                Ganti Program
-              </button>
-
-              <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-950/60">
                 <button
                   type="button"
                   onClick={onClose}
@@ -1012,7 +1076,6 @@ export function ProglatAddModal({
                   <IconCheckCircleFill className="h-4 w-4" />
                   Simpan Data
                 </button>
-              </div>
             </div>
           </div>
         )}

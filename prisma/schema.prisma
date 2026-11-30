@@ -152,6 +152,7 @@ model ProglatProgram {
 
   topics              ProglatTopic[]
   jenisUnitLinks      JenisUnitKompetensi[] @relation("JenisUnitProgram")
+  paketPelatihanLinks PaketPelatihanProgram[]
 
   @@index([category])
   @@index([code])
@@ -177,6 +178,7 @@ model ProglatTopic {
   skkniDocument  SkkniDocument?       @relation(fields: [skkniId], references: [id], onDelete: Restrict)
   skkniUnitId    String?              @map("skkni_unit_id")
   skkniUnit      SkkniUnit?           @relation(fields: [skkniUnitId], references: [id], onDelete: Restrict)
+  sortOrder      Int                  @default(0) @map("sort_order")
   isManualEdited Boolean              @default(false) @map("is_manual_edited")
   updatedAt      DateTime             @updatedAt @map("updated_at")
 
@@ -208,13 +210,75 @@ model JenisUnitKompetensi {
 }
 
 model JenisPelatihan {
-  id             String    @id @default(cuid())
-  jenisPelatihan String    @map("jenis_pelatihan")
-  deletedAt      DateTime? @map("deleted_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
-  updatedAt      DateTime  @updatedAt @map("updated_at")
+  id             String           @id @default(cuid())
+  jenisPelatihan String           @map("jenis_pelatihan")
+  deletedAt      DateTime?        @map("deleted_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  paketPelatihan PaketPelatihan[]
 
   @@index([deletedAt])
   @@index([jenisPelatihan])
   @@map("jenis_pelatihan")
+}
+
+model PaketPelatihan {
+  id                   String         @id @default(cuid())
+  jenisPelatihanId     String         @map("jenis_pelatihan_id")
+  jenisPelatihan       JenisPelatihan @relation(fields: [jenisPelatihanId], references: [id], onDelete: Restrict)
+  tahun                Int            @default(2026)
+  batch                Int            @default(1)
+
+  // 1. Mulai dan akhir pendaftaran
+  tglMulaiPendaftaran  DateTime       @map("tgl_mulai_pendaftaran")
+  tglAkhirPendaftaran  DateTime       @map("tgl_akhir_pendaftaran")
+
+  // 2. Jenis tes (Tulis, Wawancara, Sekaligus, atau Terpisah)
+  jenisTes             String         @default("SEKALIGUS") @map("jenis_tes")
+  tesSekaligus         Boolean        @default(false) @map("tes_sekaligus")
+  tglMulaiTesTulis     DateTime?      @map("tgl_mulai_tes_tulis")
+  tglAkhirTesTulis     DateTime?      @map("tgl_akhir_tes_tulis")
+  tglMulaiTesWawancara DateTime?      @map("tgl_mulai_tes_wawancara")
+  tglAkhirTesWawancara DateTime?      @map("tgl_akhir_tes_wawancara")
+
+  // 3. Pengumuman
+  tglPengumuman        DateTime       @map("tgl_pengumuman")
+
+  // 4. Daftar ulang (mulai dan akhir)
+  tglMulaiDaftarUlang  DateTime       @map("tgl_mulai_daftar_ulang")
+  tglAkhirDaftarUlang  DateTime       @map("tgl_akhir_daftar_ulang")
+
+  // 5. Mulai pelatihan
+  tglMulaiPelatihan    DateTime       @map("tgl_mulai_pelatihan")
+
+  // 6. Jumlah jam pelatihan per hari
+  jamPelatihanPerHari  Int            @default(8) @map("jam_pelatihan_per_hari")
+
+  // 7. Sabtu Masuk?
+  sabtuMasuk           Boolean        @default(false) @map("sabtu_masuk")
+
+  deletedAt            DateTime?               @map("deleted_at")
+  createdAt            DateTime                @default(now()) @map("created_at")
+  updatedAt            DateTime                @updatedAt @map("updated_at")
+  programs             PaketPelatihanProgram[]
+
+  @@index([jenisPelatihanId])
+  @@index([tahun])
+  @@index([batch])
+  @@index([deletedAt])
+  @@map("paket_pelatihan")
+}
+
+model PaketPelatihanProgram {
+  id               String         @id @default(cuid())
+  paketPelatihanId String         @map("paket_pelatihan_id")
+  paketPelatihan   PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
+  programId        String         @map("program_id")
+  program          ProglatProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  @@unique([paketPelatihanId, programId])
+  @@index([paketPelatihanId])
+  @@index([programId])
+  @@map("paket_pelatihan_programs")
 }

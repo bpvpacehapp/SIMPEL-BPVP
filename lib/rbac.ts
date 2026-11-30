@@ -7,6 +7,7 @@ export type MenuKey =
   | "administrasi.jenis_unit"
   | "administrasi.proglat"
   | "pelatihan.jenis_pelatihan"
+  | "pelatihan.paket_pelatihan"
   | "administrasi.users"
   | "administrasi.logs";
 
@@ -96,6 +97,21 @@ export const APP_MENUS: AppMenuDefinition[] = [
     href: "/pelatihan/jenis-pelatihan",
     description:
       "Master data jenis pelatihan (tambah, ubah, soft delete, dan pemulihan).",
+    configurable: true,
+    defaultByRole: {
+      SUPER_ADMIN: true,
+      ADMIN: true,
+      ADMIN_SUB_UNIT: false,
+      USER: false,
+    },
+  },
+  {
+    key: "pelatihan.paket_pelatihan",
+    label: "Paket Pelatihan",
+    group: "Pelatihan",
+    href: "/pelatihan/paket-pelatihan",
+    description:
+      "Pengelolaan paket pelatihan, batch, dan jadwal seleksi, pendaftaran, serta daftar ulang.",
     configurable: true,
     defaultByRole: {
       SUPER_ADMIN: true,

@@ -1,0 +1,129 @@
+import { getServerSession } from "next-auth";
+import { notFound, redirect } from "next/navigation";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { canUserAccessMenu } from "@/lib/rbac";
+import {
+  PaketPelatihanDetailClient,
+  type LinkedPaketProgram,
+  type LocalProglatOption,
+} from "@/components/pelatihan/PaketPelatihanDetailClient";
+import type { PaketPelatihanRecord } from "@/components/pelatihan/PaketPelatihanModal";
+
+export default async function PaketPelatihanDetailPage(props: {
+  params: Promise<{ id: string }>;
+}) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    redirect("/login");
+  }
+
+  const allowed = await canUserAccessMenu(
+    session.user.id,
+    session.user.role,
+    "pelatihan.paket_pelatihan"
+  );
+  if (!allowed) {
+    redirect("/dashboard");
+  }
+
+  const { id } = await props.params;
+
+  const [paket, linkedPrograms, localPrograms] = await Promise.all([
+    prisma.paketPelatihan.findUnique({
+      where: { id },
+      include: {
+        jenisPelatihan: {
+          select: { id: true, jenisPelatihan: true },
+        },
+      },
+    }),
+    prisma.paketPelatihanProgram.findMany({
+      where: { paketPelatihanId: id },
+      include: {
+        program: {
+          select: {
+            id: true,
+            code: true,
+            title: true,
+            version: true,
+            totalModules: true,
+            totalDuration: true,
+            type: true,
+            vocationalName: true,
+            publishedAt: true,
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.proglatProgram.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        code: true,
+        title: true,
+        version: true,
+        totalModules: true,
+        totalDuration: true,
+        type: true,
+        publishedAt: true,
+      },
+      orderBy: [{ title: "asc" }, { version: "desc" }],
+    }),
+  ]);
+
+  if (!paket) {
+    notFound();
+  }
+
+  const serializedPaket: PaketPelatihanRecord = {
+    id: paket.id,
+    jenisPelatihanId: paket.jenisPelatihanId,
+    jenisPelatihan: paket.jenisPelatihan,
+    tahun: paket.tahun,
+    batch: paket.batch,
+    tglMulaiPendaftaran: paket.tglMulaiPendaftaran.toISOString(),
+    tglAkhirPendaftaran: paket.tglAkhirPendaftaran.toISOString(),
+    jenisTes: paket.jenisTes,
+    tesSekaligus: paket.tesSekaligus,
+    tglMulaiTesTulis: paket.tglMulaiTesTulis?.toISOString() ?? null,
+    tglAkhirTesTulis: paket.tglAkhirTesTulis?.toISOString() ?? null,
+    tglMulaiTesWawancara: paket.tglMulaiTesWawancara?.toISOString() ?? null,
+    tglAkhirTesWawancara: paket.tglAkhirTesWawancara?.toISOString() ?? null,
+    tglPengumuman: paket.tglPengumuman.toISOString(),
+    tglMulaiDaftarUlang: paket.tglMulaiDaftarUlang.toISOString(),
+    tglAkhirDaftarUlang: paket.tglAkhirDaftarUlang.toISOString(),
+    tglMulaiPelatihan: paket.tglMulaiPelatihan.toISOString(),
+    jamPelatihanPerHari: paket.jamPelatihanPerHari,
+    sabtuMasuk: paket.sabtuMasuk,
+    deletedAt: paket.deletedAt?.toISOString() ?? null,
+    createdAt: paket.createdAt.toISOString(),
+    updatedAt: paket.updatedAt.toISOString(),
+  };
+
+  const serializedLinks: LinkedPaketProgram[] = linkedPrograms.map((lp) => ({
+    id: lp.id,
+    paketPelatihanId: lp.paketPelatihanId,
+    programId: lp.programId,
+    createdAt: lp.createdAt.toISOString(),
+    program: {
+      ...lp.program,
+      publishedAt: lp.program.publishedAt?.toISOString() ?? null,
+    },
+  }));
+
+  const serializedOptions: LocalProglatOption[] = localPrograms.map((p) => ({
+    ...p,
+    publishedAt: p.publishedAt?.toISOString() ?? null,
+  }));
+
+  return (
+    <PaketPelatihanDetailClient
+      userRole={session.user.role}
+      paket={serializedPaket}
+      initialPrograms={serializedLinks}
+      localProglatOptions={serializedOptions}
+    />
+  );
+}

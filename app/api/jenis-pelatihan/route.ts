@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   const status = sp.get("status")?.trim() || "aktif";
   const page = Math.max(1, Number(sp.get("page") || "1") || 1);
   const limit = Math.min(
-    50,
+    500,
     Math.max(1, Number(sp.get("limit") || "15") || 15)
   );
 

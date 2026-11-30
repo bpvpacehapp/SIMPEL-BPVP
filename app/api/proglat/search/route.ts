@@ -7,6 +7,7 @@ import {
   getSnapshotProglatById,
   searchProglatProgramsAjax,
 } from "@/lib/proglat";
+import { toExternalApiFriendlyMessage } from "@/lib/error-messages";
 
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -46,7 +47,10 @@ export async function GET(req: NextRequest) {
     } catch (error) {
       console.error("[API PROGLAT SEARCH DETAIL] Error:", error);
       return NextResponse.json(
-        { success: false, message: "Gagal mengambil detail program." },
+        {
+          success: false,
+          message: toExternalApiFriendlyMessage(error, "web resmi Proglat Kemnaker"),
+        },
         { status: 502 }
       );
     }
@@ -87,10 +91,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message:
-          error instanceof Error
-            ? error.message
-            : "Gagal mencari program pada API Proglat Kemnaker.",
+        message: toExternalApiFriendlyMessage(
+          error,
+          "web resmi Proglat Kemnaker"
+        ),
       },
       { status: 502 }
     );

@@ -181,6 +181,22 @@ export async function DELETE(
     );
   }
 
+  // Cek apakah masih digunakan oleh paket pelatihan aktif (foreign key restrict rule)
+  const childCount = await prisma.paketPelatihan.count({
+    where: {
+      jenisPelatihanId: id,
+      deletedAt: null,
+    },
+  });
+  if (childCount > 0) {
+    return NextResponse.json(
+      {
+        message: `Tidak dapat menghapus jenis pelatihan "${existing.jenisPelatihan}" karena masih memiliki ${childCount} data paket pelatihan aktif.`,
+      },
+      { status: 400 }
+    );
+  }
+
   try {
     const softDeleted = await prisma.jenisPelatihan.update({
       where: { id },

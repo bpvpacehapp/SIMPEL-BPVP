@@ -10,6 +10,7 @@ import {
 
 export default async function ProgramPelatihanDetailPage(props: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ from?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
@@ -26,12 +27,21 @@ export default async function ProgramPelatihanDetailPage(props: {
   }
 
   const { id } = await props.params;
+  const resolvedSearchParams = props.searchParams
+    ? await props.searchParams
+    : undefined;
+  const rawFrom = resolvedSearchParams?.from || "";
+  const backHref =
+    rawFrom.startsWith("/pelatihan/paket-pelatihan/") ||
+    rawFrom.startsWith("/administrasi/program-pelatihan")
+      ? rawFrom
+      : "/administrasi/program-pelatihan";
   const [program, jenisUnitList] = await Promise.all([
     prisma.proglatProgram.findUnique({
       where: { id },
       include: {
         topics: {
-          orderBy: [{ code: "asc" }, { title: "asc" }],
+          orderBy: [{ sortOrder: "asc" }, { code: "asc" }, { title: "asc" }],
         },
       },
     }),
@@ -57,6 +67,7 @@ export default async function ProgramPelatihanDetailPage(props: {
       initialProgram={serialized}
       jenisUnitOptions={jenisUnitList}
       userRole={session.user.role}
+      backHref={backHref}
     />
   );
 }

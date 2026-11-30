@@ -21,7 +21,7 @@ export interface ExternalProglatProgram {
   total_modules: number;
   total_duration: number;
   type?: string | null;
-  published_at?: string | null; // Waktu terbaru antara updated_at dan created_at
+  published_at?: string | null; // Diambil dari created_at API Proglat
   cover_image?: string | null;
   download_material_uri?: string | null;
   vocational_name?: string | null;
@@ -173,18 +173,6 @@ function parseApiTimestamp(val?: string | null): Date | null {
   return Number.isNaN(fallback.getTime()) ? null : fallback;
 }
 
-function resolveLatestPublishIso(
-  createdAt?: string | null,
-  updatedAt?: string | null
-): string | null {
-  const c = parseApiTimestamp(createdAt);
-  const u = parseApiTimestamp(updatedAt);
-  if (c && u) {
-    return (u.getTime() >= c.getTime() ? u : c).toISOString();
-  }
-  return (u || c)?.toISOString() ?? null;
-}
-
 function normalizeProgram(raw: RawProglatProgram): ExternalProglatProgram | null {
   if (!raw?.id) return null;
 
@@ -218,7 +206,7 @@ function normalizeProgram(raw: RawProglatProgram): ExternalProglatProgram | null
       raw.total_duration ?? raw.total_topic_duration ?? 0
     ),
     type: raw.type ? String(raw.type).trim() : null,
-    published_at: resolveLatestPublishIso(raw.created_at, raw.updated_at),
+    published_at: parseApiTimestamp(raw.created_at)?.toISOString() ?? null,
     cover_image: raw.cover_image ?? null,
     download_material_uri: raw.download_material_uri ?? null,
     vocational_name: raw.vocational?.name?.trim() || null,

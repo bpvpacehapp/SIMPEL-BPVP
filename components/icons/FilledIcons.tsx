@@ -283,6 +283,30 @@ export function IconAcademicCapFill(props: IconProps) {
   );
 }
 
+export function IconBarsFill(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M3.75 6.75a.75.75 0 0 1 .75-.75h15a.75.75 0 0 1 0 1.5h-15a.75.75 0 0 1-.75-.75Zm0 5.25a.75.75 0 0 1 .75-.75h15a.75.75 0 0 1 0 1.5h-15a.75.75 0 0 1-.75-.75Zm0 5.25a.75.75 0 0 1 .75-.75h15a.75.75 0 0 1 0 1.5h-15a.75.75 0 0 1-.75-.75Z"
+      />
+    </svg>
+  );
+}
+
+export function IconBriefcaseFill(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M7.5 3.75A1.5 1.5 0 0 0 6 5.25v1.5H4.5A2.25 2.25 0 0 0 2.25 9v1.5a.75.75 0 0 0 .75.75h18a.75.75 0 0 0 .75-.75V9A2.25 2.25 0 0 0 19.5 6.75H18v-1.5A1.5 1.5 0 0 0 16.5 3.75h-9ZM7.5 5.25h9v1.5h-9v-1.5ZM2 13.5v5.25A2.25 2.25 0 0 0 4.25 21h15.5A2.25 2.25 0 0 0 22 18.75V13.5h-2.25v2.25a.75.75 0 0 1-1.5 0V13.5h-12.5v2.25a.75.75 0 0 1-1.5 0V13.5H2Z"
+      />
+    </svg>
+  );
+}
+
 export function IconCogFill(props: IconProps) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
