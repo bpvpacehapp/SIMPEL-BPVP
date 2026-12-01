@@ -646,15 +646,7 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
 
       {/* Soft Delete Confirmation Modal */}
       {confirmDeleteProg && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-          onClick={() => {
-            if (!deletingId) {
-              setConfirmDeleteProg(null);
-              setDeleteConfirmInput("");
-            }
-          }}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
           <div
             className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
@@ -751,10 +743,7 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
 
       {/* Reset Confirmation Modal */}
       {confirmResetProg && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-          onClick={() => !resettingId && setConfirmResetProg(null)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
           <div
             className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}

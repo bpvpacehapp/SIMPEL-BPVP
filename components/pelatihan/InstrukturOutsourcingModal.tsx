@@ -682,6 +682,10 @@ export function InstrukturOutsourcingModal({
                           className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-105"
                         />
                       </button>
+                    ) : namaLengkap.trim() ? (
+                      <div className="flex h-full w-full items-center justify-center bg-blue-100 text-2xl font-bold uppercase text-blue-800 dark:bg-blue-900/40 dark:text-blue-200 select-none">
+                        {namaLengkap.trim().charAt(0).toUpperCase()}
+                      </div>
                     ) : (
                       <IconUserCircleFill className="h-12 w-12 text-slate-300 dark:text-slate-600" />
                     )}

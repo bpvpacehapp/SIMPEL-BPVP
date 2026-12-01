@@ -571,10 +571,7 @@ export function ProglatAddModal({
   }));
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 sm:p-5 backdrop-blur-[2px]"
-      onClick={() => !saving && onClose()}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 sm:p-5 backdrop-blur-[2px]">
       <div
         className={`flex w-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 ${
           step === "search"
@@ -1139,10 +1136,7 @@ export function ProglatAddModal({
 
       {/* Sub-Modal: Tambah Unit dari SKKNI (`skkni_units`) */}
       {showAddSkkniBox && step === "review" && (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-          onClick={() => setShowAddSkkniBox(false)}
-        >
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
           <div
             className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}

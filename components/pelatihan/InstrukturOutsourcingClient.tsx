@@ -341,6 +341,13 @@ export function InstrukturOutsourcingClient({
                                 className="h-full w-full object-cover transition-transform duration-150 group-hover:scale-105"
                               />
                             </button>
+                          ) : r.namaLengkap?.trim() ? (
+                            <div
+                              title={r.namaLengkap}
+                              className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-blue-200 bg-blue-100 text-blue-800 dark:border-blue-800/60 dark:bg-blue-900/40 dark:text-blue-200 flex items-center justify-center text-sm font-bold uppercase select-none"
+                            >
+                              {r.namaLengkap.trim().charAt(0).toUpperCase()}
+                            </div>
                           ) : (
                             <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 flex items-center justify-center">
                               <IconUserCircleFill className="h-7 w-7 text-slate-400 dark:text-slate-500" />

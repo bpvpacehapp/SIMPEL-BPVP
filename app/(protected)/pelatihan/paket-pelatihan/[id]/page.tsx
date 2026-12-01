@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canUserAccessMenu } from "@/lib/rbac";
+import { fetchSimpegHariLibur, type HariLiburItem } from "@/lib/hari-libur";
+import { toExternalApiFriendlyMessage } from "@/lib/error-messages";
 import {
   PaketPelatihanDetailClient,
   type LinkedPaketProgram,
@@ -28,6 +30,9 @@ export default async function PaketPelatihanDetailPage(props: {
   }
 
   const { id } = await props.params;
+
+  let initialHolidays: HariLiburItem[] = [];
+  let initialHolidayError: string | null = null;
 
   const [paket, linkedPrograms, localPrograms, jenisList] = await Promise.all([
     prisma.paketPelatihan.findUnique({
@@ -78,6 +83,16 @@ export default async function PaketPelatihanDetailPage(props: {
     }),
   ]);
 
+  try {
+    const liburRes = await fetchSimpegHariLibur(null);
+    initialHolidays = liburRes.data;
+  } catch (error) {
+    initialHolidayError = toExternalApiFriendlyMessage(
+      error,
+      "layanan data hari libur SIMPEG"
+    );
+  }
+
   if (!paket) {
     notFound();
   }
@@ -111,6 +126,9 @@ export default async function PaketPelatihanDetailPage(props: {
     id: lp.id,
     paketPelatihanId: lp.paketPelatihanId,
     programId: lp.programId,
+    tglMulaiPelatihan: lp.tglMulaiPelatihan?.toISOString() ?? null,
+    customMasukDates: lp.customMasukDates ?? [],
+    customLiburDates: lp.customLiburDates ?? [],
     createdAt: lp.createdAt.toISOString(),
     program: {
       ...lp.program,
@@ -133,6 +151,8 @@ export default async function PaketPelatihanDetailPage(props: {
         value: j.id,
         label: j.jenisPelatihan,
       }))}
+      initialHolidays={initialHolidays}
+      initialHolidayError={initialHolidayError}
     />
   );
 }

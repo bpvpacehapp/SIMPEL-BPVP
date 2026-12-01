@@ -270,12 +270,15 @@ model PaketPelatihan {
 }
 
 model PaketPelatihanProgram {
-  id               String         @id @default(cuid())
-  paketPelatihanId String         @map("paket_pelatihan_id")
-  paketPelatihan   PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
-  programId        String         @map("program_id")
-  program          ProglatProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
-  createdAt        DateTime       @default(now()) @map("created_at")
+  id                String         @id @default(cuid())
+  paketPelatihanId  String         @map("paket_pelatihan_id")
+  paketPelatihan    PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
+  programId         String         @map("program_id")
+  program           ProglatProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  tglMulaiPelatihan DateTime?      @map("tgl_mulai_pelatihan")
+  customMasukDates  String[]       @default([]) @map("custom_masuk_dates")
+  customLiburDates  String[]       @default([]) @map("custom_libur_dates")
+  createdAt         DateTime       @default(now()) @map("created_at")
 
   @@unique([paketPelatihanId, programId])
   @@index([paketPelatihanId])

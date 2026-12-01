@@ -927,10 +927,7 @@ export function ProglatDetailClient({
 
       {/* Modal Tambah Unit Kompetensi dari SKKNI (`skkni_units`) */}
       {addModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-          onClick={() => !addingSkkni && setAddModalOpen(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
           <div
             className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
@@ -1013,10 +1010,7 @@ export function ProglatDetailClient({
 
       {/* Modal Konfirmasi Hapus Unit */}
       {deleteTargetTopic && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-          onClick={() => !deletingTopic && setDeleteTargetTopic(null)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
           <div
             className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
@@ -1073,10 +1067,7 @@ export function ProglatDetailClient({
 
       {/* Reset Confirmation Modal */}
       {resetConfirmOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-          onClick={() => !resetting && setResetConfirmOpen(false)}
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
           <div
             className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
