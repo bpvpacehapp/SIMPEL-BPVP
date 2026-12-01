@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Role } from "@prisma/client";
 import { useToast } from "@/components/providers/ToastProvider";
 import { safeParseJson, toUserFriendlyMessage } from "@/lib/error-messages";
@@ -10,12 +11,16 @@ import {
   IconArrowLeftFill,
   IconCheckCircleFill,
   IconCloseFill,
+  IconEditFill,
   IconEyeFill,
   IconPlusFill,
   IconRefreshFill,
   IconTrashFill,
 } from "@/components/icons/FilledIcons";
-import type { PaketPelatihanRecord } from "./PaketPelatihanModal";
+import {
+  PaketPelatihanModal,
+  type PaketPelatihanRecord,
+} from "./PaketPelatihanModal";
 
 export interface LocalProglatOption {
   id: string;
@@ -62,6 +67,7 @@ interface PaketPelatihanDetailClientProps {
   paket: PaketPelatihanRecord;
   initialPrograms: LinkedPaketProgram[];
   localProglatOptions: LocalProglatOption[];
+  jenisOptions: SelectOption[];
 }
 
 function formatDate(iso?: string | null): string {
@@ -84,12 +90,15 @@ export function PaketPelatihanDetailClient({
   paket,
   initialPrograms,
   localProglatOptions,
+  jenisOptions,
 }: PaketPelatihanDetailClientProps) {
   const canEdit = userRole !== "USER";
+  const router = useRouter();
   const { showToast } = useToast();
 
   const [linkedPrograms, setLinkedPrograms] =
     useState<LinkedPaketProgram[]>(initialPrograms);
+  const [editModalOpen, setEditModalOpen] = useState(false);
 
   // Modal Tambah Program ke Batch
   const [addOpen, setAddOpen] = useState(false);
@@ -321,9 +330,21 @@ export function PaketPelatihanDetailClient({
 
       {/* Card 1: Rincian Lengkap Jadwal & Ketentuan */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
-        <h2 className="text-[15px] font-bold text-black dark:text-white border-b border-slate-200 dark:border-slate-800 pb-3">
-          Rincian Jadwal & Ketentuan Batch
-        </h2>
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <h2 className="text-[15px] font-bold text-black dark:text-white">
+            Rincian Jadwal & Ketentuan Batch
+          </h2>
+          {canEdit && !paket.deletedAt && (
+            <button
+              type="button"
+              onClick={() => setEditModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-800 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-blue-800 transition-colors hover:bg-blue-50 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/60 cursor-pointer"
+            >
+              <IconEditFill className="h-3.5 w-3.5" />
+              Ubah
+            </button>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-[13px]">
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
@@ -494,7 +515,7 @@ export function PaketPelatihanDetailClient({
                           type="button"
                           disabled
                           title="Detail program pada batch akan dibuat terpisah"
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-[12px] font-semibold text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-500"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 text-[12.5px] font-semibold text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-500"
                         >
                           <IconEyeFill className="h-3.5 w-3.5" />
                           Detail
@@ -503,7 +524,7 @@ export function PaketPelatihanDetailClient({
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(item)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-600 bg-white px-2.5 py-1.5 text-[12px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-500 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-600 bg-white px-3 py-1.5 text-[12.5px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-500 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
                           >
                             <IconTrashFill className="h-3.5 w-3.5" />
                             Hapus
@@ -725,6 +746,15 @@ export function PaketPelatihanDetailClient({
           </div>
         </div>
       )}
+
+      {/* Modal Ubah Paket Pelatihan */}
+      <PaketPelatihanModal
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        onSuccess={() => router.refresh()}
+        editingData={paket}
+        jenisOptions={jenisOptions}
+      />
     </div>
   );
 }

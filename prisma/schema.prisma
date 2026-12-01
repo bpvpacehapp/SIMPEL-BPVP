@@ -282,3 +282,40 @@ model PaketPelatihanProgram {
   @@index([programId])
   @@map("paket_pelatihan_programs")
 }
+
+model InstrukturOutsourcing {
+  id                 String    @id @default(cuid())
+  fotoProfil         String?   @db.Text @map("foto_profil")
+  namaLengkap        String    @map("nama_lengkap")
+  nik                String
+  jenisKelamin       String    @map("jenis_kelamin")
+  tanggalLahir       DateTime  @map("tanggal_lahir")
+  tempatLahir        String    @map("tempat_lahir")
+  agama              String
+  statusPerkawinan   String    @map("status_perkawinan")
+  pendidikanTerakhir String    @map("pendidikan_terakhir")
+  noHp               String    @map("no_hp")
+  email              String
+  asalInstansi       String    @default("") @map("asal_instansi")
+  alamatInstansi     String    @default("") @db.Text @map("alamat_instansi")
+
+  // Alamat Domisili (dari Master Wilayah SIMPEG)
+  provinsiId         String    @map("provinsi_id")
+  provinsiNama       String    @map("provinsi_nama")
+  kabupatenId        String    @map("kabupaten_id")
+  kabupatenNama      String    @map("kabupaten_nama")
+  kecamatanId        String    @map("kecamatan_id")
+  kecamatanNama      String    @map("kecamatan_nama")
+  desaId             String    @map("desa_id")
+  desaNama           String    @map("desa_nama")
+  alamatDetail       String    @db.Text @map("alamat_detail")
+
+  deletedAt          DateTime? @map("deleted_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@index([namaLengkap])
+  @@index([nik])
+  @@index([deletedAt])
+  @@map("instruktur_outsourcing")
+}

@@ -24,6 +24,7 @@ import {
   IconLayersFill,
   IconAcademicCapFill,
   IconBriefcaseFill,
+  IconUserCircleFill,
   IconCogFill,
 } from "@/components/icons/FilledIcons";
 
@@ -73,10 +74,14 @@ export function ProtectedShell({
   const canProglat = allowedMenus.includes("administrasi.proglat");
   const canJenisPelatihan = allowedMenus.includes("pelatihan.jenis_pelatihan");
   const canPaketPelatihan = allowedMenus.includes("pelatihan.paket_pelatihan");
+  const canInstrukturOutsourcing = allowedMenus.includes(
+    "pelatihan.instruktur_outsourcing"
+  );
   const canUsers = allowedMenus.includes("administrasi.users");
   const canLogs = allowedMenus.includes("administrasi.logs");
   const hasAnyAdministrasi = canSkkni || canJenisUnit || canProglat;
-  const hasAnyPelatihan = canJenisPelatihan || canPaketPelatihan;
+  const hasAnyPelatihan =
+    canJenisPelatihan || canPaketPelatihan || canInstrukturOutsourcing;
   const hasAnyPengaturan = canUsers || canLogs;
   const roleLabel = ROLE_LABEL[user.role] || "Pengguna";
 
@@ -120,11 +125,17 @@ export function ProtectedShell({
   const isPaketPelatihanActive = pathname.startsWith(
     "/pelatihan/paket-pelatihan"
   );
+  const isInstrukturOutsourcingActive = pathname.startsWith(
+    "/pelatihan/instruktur-outsourcing"
+  );
   const isUsersActive = pathname.startsWith("/admin/users");
   const isLogsActive = pathname.startsWith("/admin/logs");
   const isAdministrasiActive =
     isSkkniActive || isJenisUnitActive || isProglatActive;
-  const isPelatihanActive = isJenisPelatihanActive || isPaketPelatihanActive;
+  const isPelatihanActive =
+    isJenisPelatihanActive ||
+    isPaketPelatihanActive ||
+    isInstrukturOutsourcingActive;
   const isPengaturanActive = isUsersActive || isLogsActive;
 
   return (
@@ -346,6 +357,19 @@ export function ProtectedShell({
                       <IconBriefcaseFill className="h-4 w-4" />
                     </Link>
                   )}
+                  {canInstrukturOutsourcing && (
+                    <Link
+                      href="/pelatihan/instruktur-outsourcing"
+                      title="Pelatihan — Instruktur Outsourcing"
+                      className={`flex items-center justify-center rounded-xl py-2 transition-colors ${
+                        isInstrukturOutsourcingActive
+                          ? "bg-blue-600 text-white"
+                          : "text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <IconUserCircleFill className="h-4 w-4" />
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <>
@@ -396,6 +420,20 @@ export function ProtectedShell({
                         >
                           <IconBriefcaseFill className="h-4 w-4 shrink-0" />
                           <span className="truncate">Paket Pelatihan</span>
+                        </Link>
+                      )}
+
+                      {canInstrukturOutsourcing && (
+                        <Link
+                          href="/pelatihan/instruktur-outsourcing"
+                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors ${
+                            isInstrukturOutsourcingActive
+                              ? "bg-blue-600 text-white"
+                              : "text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <IconUserCircleFill className="h-4 w-4 shrink-0" />
+                          <span className="truncate">Instruktur Outsourcing</span>
                         </Link>
                       )}
                     </div>
@@ -665,6 +703,19 @@ export function ProtectedShell({
               >
                 <IconBriefcaseFill className="h-3.5 w-3.5" />
                 Paket Pelatihan
+              </Link>
+            )}
+            {canInstrukturOutsourcing && (
+              <Link
+                href="/pelatihan/instruktur-outsourcing"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
+                  isInstrukturOutsourcingActive
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-black dark:text-slate-200"
+                }`}
+              >
+                <IconUserCircleFill className="h-3.5 w-3.5" />
+                Instruktur Outsourcing
               </Link>
             )}
             {canUsers && (

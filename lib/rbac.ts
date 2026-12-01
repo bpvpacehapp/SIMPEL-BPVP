@@ -8,6 +8,7 @@ export type MenuKey =
   | "administrasi.proglat"
   | "pelatihan.jenis_pelatihan"
   | "pelatihan.paket_pelatihan"
+  | "pelatihan.instruktur_outsourcing"
   | "administrasi.users"
   | "administrasi.logs";
 
@@ -112,6 +113,21 @@ export const APP_MENUS: AppMenuDefinition[] = [
     href: "/pelatihan/paket-pelatihan",
     description:
       "Pengelolaan paket pelatihan, batch, dan jadwal seleksi, pendaftaran, serta daftar ulang.",
+    configurable: true,
+    defaultByRole: {
+      SUPER_ADMIN: true,
+      ADMIN: true,
+      ADMIN_SUB_UNIT: false,
+      USER: false,
+    },
+  },
+  {
+    key: "pelatihan.instruktur_outsourcing",
+    label: "Instruktur Outsourcing",
+    group: "Pelatihan",
+    href: "/pelatihan/instruktur-outsourcing",
+    description:
+      "Pengelolaan data instruktur outsourcing (identitas, foto profil, dan alamat domisili).",
     configurable: true,
     defaultByRole: {
       SUPER_ADMIN: true,

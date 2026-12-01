@@ -29,7 +29,7 @@ export default async function PaketPelatihanDetailPage(props: {
 
   const { id } = await props.params;
 
-  const [paket, linkedPrograms, localPrograms] = await Promise.all([
+  const [paket, linkedPrograms, localPrograms, jenisList] = await Promise.all([
     prisma.paketPelatihan.findUnique({
       where: { id },
       include: {
@@ -70,6 +70,11 @@ export default async function PaketPelatihanDetailPage(props: {
         publishedAt: true,
       },
       orderBy: [{ title: "asc" }, { version: "desc" }],
+    }),
+    prisma.jenisPelatihan.findMany({
+      where: { deletedAt: null },
+      select: { id: true, jenisPelatihan: true },
+      orderBy: { jenisPelatihan: "asc" },
     }),
   ]);
 
@@ -124,6 +129,10 @@ export default async function PaketPelatihanDetailPage(props: {
       paket={serializedPaket}
       initialPrograms={serializedLinks}
       localProglatOptions={serializedOptions}
+      jenisOptions={jenisList.map((j) => ({
+        value: j.id,
+        label: j.jenisPelatihan,
+      }))}
     />
   );
 }
