@@ -34,7 +34,14 @@ export default async function PaketPelatihanDetailPage(props: {
   let initialHolidays: HariLiburItem[] = [];
   let initialHolidayError: string | null = null;
 
-  const [paket, linkedPrograms, localPrograms, jenisList] = await Promise.all([
+  const [
+    paket,
+    linkedPrograms,
+    localPrograms,
+    jenisList,
+    simpegUsers,
+    outsourcingInstrukturs,
+  ] = await Promise.all([
     prisma.paketPelatihan.findUnique({
       where: { id },
       include: {
@@ -59,6 +66,28 @@ export default async function PaketPelatihanDetailPage(props: {
             publishedAt: true,
           },
         },
+        instrukturs: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                nama: true,
+                nip: true,
+                jabatan: true,
+                unitKerja: true,
+              },
+            },
+            outsourcing: {
+              select: {
+                id: true,
+                namaLengkap: true,
+                nik: true,
+                asalInstansi: true,
+              },
+            },
+          },
+          orderBy: [{ peran: "asc" }, { createdAt: "asc" }],
+        },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -80,6 +109,27 @@ export default async function PaketPelatihanDetailPage(props: {
       where: { deletedAt: null },
       select: { id: true, jenisPelatihan: true },
       orderBy: { jenisPelatihan: "asc" },
+    }),
+    prisma.user.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        nama: true,
+        nip: true,
+        jabatan: true,
+        unitKerja: true,
+      },
+      orderBy: { nama: "asc" },
+    }),
+    prisma.instrukturOutsourcing.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        namaLengkap: true,
+        nik: true,
+        asalInstansi: true,
+      },
+      orderBy: { namaLengkap: "asc" },
     }),
   ]);
 
@@ -127,18 +177,44 @@ export default async function PaketPelatihanDetailPage(props: {
     paketPelatihanId: lp.paketPelatihanId,
     programId: lp.programId,
     tglMulaiPelatihan: lp.tglMulaiPelatihan?.toISOString() ?? null,
+    sabtuMasuk: lp.sabtuMasuk ?? null,
     customMasukDates: lp.customMasukDates ?? [],
     customLiburDates: lp.customLiburDates ?? [],
+    customOnlineDates: lp.customOnlineDates ?? [],
+    customOfflineDates: lp.customOfflineDates ?? [],
     createdAt: lp.createdAt.toISOString(),
     program: {
       ...lp.program,
       publishedAt: lp.program.publishedAt?.toISOString() ?? null,
     },
+    instrukturs: lp.instrukturs.map((inst) => ({
+      id: inst.id,
+      source: inst.source,
+      peran: inst.peran,
+      userId: inst.userId,
+      outsourcingId: inst.outsourcingId,
+      user: inst.user,
+      outsourcing: inst.outsourcing,
+    })),
   }));
 
   const serializedOptions: LocalProglatOption[] = localPrograms.map((p) => ({
     ...p,
     publishedAt: p.publishedAt?.toISOString() ?? null,
+  }));
+
+  const simpegUserOptions = simpegUsers.map((u) => ({
+    value: u.id,
+    label: `${u.nama}${u.nip ? ` (${u.nip})` : ""}${
+      u.jabatan ? ` - ${u.jabatan}` : ""
+    }`,
+  }));
+
+  const outsourcingOptions = outsourcingInstrukturs.map((o) => ({
+    value: o.id,
+    label: `${o.namaLengkap}${
+      o.asalInstansi ? ` — ${o.asalInstansi}` : ""
+    }`,
   }));
 
   return (
@@ -151,6 +227,8 @@ export default async function PaketPelatihanDetailPage(props: {
         value: j.id,
         label: j.jenisPelatihan,
       }))}
+      simpegUserOptions={simpegUserOptions}
+      outsourcingOptions={outsourcingOptions}
       initialHolidays={initialHolidays}
       initialHolidayError={initialHolidayError}
     />

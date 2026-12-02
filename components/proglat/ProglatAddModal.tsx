@@ -571,7 +571,11 @@ export function ProglatAddModal({
   }));
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 sm:p-5 backdrop-blur-[2px]">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-3 sm:p-5 backdrop-blur-[2px]"
+    >
       <div
         className={`flex w-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 ${
           step === "search"
@@ -1124,7 +1128,7 @@ export function ProglatAddModal({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveToLocal()}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-5 py-2 text-[13.5px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-5 py-2 text-[13.5px] font-semibold text-white hover:bg-blue-900 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <IconCheckCircleFill className="h-4 w-4" />
                 {saving ? "Menyimpan..." : "Ya, Simpan"}

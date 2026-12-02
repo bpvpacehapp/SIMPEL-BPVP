@@ -33,8 +33,9 @@ model User {
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
-  logs            LogAktivitas[]
-  menuPermissions UserMenuPermission[]
+  logs             LogAktivitas[]
+  menuPermissions  UserMenuPermission[]
+  paketInstrukturs PaketPelatihanProgramInstruktur[]
 
   @@index([deletedAt])
   @@map("users")
@@ -275,15 +276,49 @@ model PaketPelatihanProgram {
   paketPelatihan    PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
   programId         String         @map("program_id")
   program           ProglatProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
-  tglMulaiPelatihan DateTime?      @map("tgl_mulai_pelatihan")
-  customMasukDates  String[]       @default([]) @map("custom_masuk_dates")
-  customLiburDates  String[]       @default([]) @map("custom_libur_dates")
-  createdAt         DateTime       @default(now()) @map("created_at")
+  tglMulaiPelatihan DateTime?                         @map("tgl_mulai_pelatihan")
+  sabtuMasuk        Boolean?                          @map("sabtu_masuk")
+  customMasukDates  String[]                          @default([]) @map("custom_masuk_dates")
+  customLiburDates  String[]                          @default([]) @map("custom_libur_dates")
+  customOnlineDates String[]                          @default([]) @map("custom_online_dates")
+  customOfflineDates String[]                         @default([]) @map("custom_offline_dates")
+  createdAt         DateTime                          @default(now()) @map("created_at")
+  instrukturs       PaketPelatihanProgramInstruktur[]
 
   @@unique([paketPelatihanId, programId])
   @@index([paketPelatihanId])
   @@index([programId])
   @@map("paket_pelatihan_programs")
+}
+
+enum InstrukturSource {
+  SIMPEG
+  OUTSOURCING
+}
+
+enum InstrukturPeran {
+  UTAMA
+  PENGGANTI
+}
+
+model PaketPelatihanProgramInstruktur {
+  id                      String                 @id @default(cuid())
+  paketPelatihanProgramId String                 @map("paket_pelatihan_program_id")
+  paketPelatihanProgram   PaketPelatihanProgram  @relation(fields: [paketPelatihanProgramId], references: [id], onDelete: Cascade)
+  source                  InstrukturSource
+  peran                   InstrukturPeran        @default(PENGGANTI)
+  userId                  String?                @map("user_id")
+  user                    User?                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  outsourcingId           String?                @map("outsourcing_id")
+  outsourcing             InstrukturOutsourcing? @relation(fields: [outsourcingId], references: [id], onDelete: Restrict)
+  createdAt               DateTime               @default(now()) @map("created_at")
+
+  @@unique([paketPelatihanProgramId, userId], map: "uq_paket_prog_inst_user")
+  @@unique([paketPelatihanProgramId, outsourcingId], map: "uq_paket_prog_inst_out")
+  @@index([paketPelatihanProgramId])
+  @@index([userId])
+  @@index([outsourcingId])
+  @@map("paket_pelatihan_program_instrukturs")
 }
 
 model InstrukturOutsourcing {
@@ -313,9 +348,10 @@ model InstrukturOutsourcing {
   desaNama           String    @map("desa_nama")
   alamatDetail       String    @db.Text @map("alamat_detail")
 
-  deletedAt          DateTime? @map("deleted_at")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime?                         @map("deleted_at")
+  createdAt          DateTime                          @default(now()) @map("created_at")
+  updatedAt          DateTime                          @updatedAt @map("updated_at")
+  paketInstrukturs   PaketPelatihanProgramInstruktur[]
 
   @@index([namaLengkap])
   @@index([nik])

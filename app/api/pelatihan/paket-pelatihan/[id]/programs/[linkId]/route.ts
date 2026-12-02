@@ -57,8 +57,16 @@ export async function PATCH(
   try {
     const body = (await req.json()) as {
       tglMulaiPelatihan?: string | null;
+      sabtuMasuk?: boolean | null;
       customMasukDates?: string[];
       customLiburDates?: string[];
+      customOnlineDates?: string[];
+      customOfflineDates?: string[];
+      instrukturs?: Array<{
+        source: "SIMPEG" | "OUTSOURCING";
+        refId: string;
+        peran: "UTAMA" | "PENGGANTI";
+      }>;
     };
 
     let parsedDate: Date | null = null;
@@ -87,29 +95,120 @@ export async function PATCH(
     const customMasukDates = normalizeDates(body.customMasukDates).filter(
       (d) => !liburSet.has(d)
     );
+    const customOnlineDates = normalizeDates(body.customOnlineDates).filter(
+      (d) => !liburSet.has(d)
+    );
+    const onlineSet = new Set(customOnlineDates);
+    const customOfflineDates = normalizeDates(body.customOfflineDates).filter(
+      (d) => !liburSet.has(d) && !onlineSet.has(d)
+    );
+    const parsedSabtuMasuk =
+      typeof body.sabtuMasuk === "boolean" ? body.sabtuMasuk : null;
 
-    const updated = await prisma.paketPelatihanProgram.update({
-      where: { id: linkId },
-      data: {
-        tglMulaiPelatihan: parsedDate,
-        customMasukDates,
-        customLiburDates,
-      },
-      include: {
-        program: {
-          select: {
-            id: true,
-            code: true,
-            title: true,
-            version: true,
-            totalModules: true,
-            totalDuration: true,
-            type: true,
-            vocationalName: true,
-            publishedAt: true,
+    const hasInstruktursPayload = Array.isArray(body.instrukturs);
+    const normalizedInstrukturs: Array<{
+      source: "SIMPEG" | "OUTSOURCING";
+      refId: string;
+      peran: "UTAMA" | "PENGGANTI";
+    }> = [];
+
+    if (hasInstruktursPayload) {
+      const seen = new Set<string>();
+      for (const item of body.instrukturs || []) {
+        const src = item?.source === "OUTSOURCING" ? "OUTSOURCING" : "SIMPEG";
+        const refId = item?.refId?.trim() || "";
+        if (!refId) continue;
+        const key = `${src}:${refId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        normalizedInstrukturs.push({
+          source: src,
+          refId,
+          peran: item?.peran === "UTAMA" ? "UTAMA" : "PENGGANTI",
+        });
+      }
+
+      if (normalizedInstrukturs.length > 0) {
+        let utamaIndex = normalizedInstrukturs.findIndex(
+          (i) => i.peran === "UTAMA"
+        );
+        if (utamaIndex < 0) utamaIndex = 0;
+        normalizedInstrukturs.forEach((item, idx) => {
+          item.peran = idx === utamaIndex ? "UTAMA" : "PENGGANTI";
+        });
+      }
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.paketPelatihanProgram.update({
+        where: { id: linkId },
+        data: {
+          tglMulaiPelatihan: parsedDate,
+          sabtuMasuk: parsedSabtuMasuk,
+          customMasukDates,
+          customLiburDates,
+          customOnlineDates,
+          customOfflineDates,
+        },
+      });
+
+      if (hasInstruktursPayload) {
+        await tx.paketPelatihanProgramInstruktur.deleteMany({
+          where: { paketPelatihanProgramId: linkId },
+        });
+        if (normalizedInstrukturs.length > 0) {
+          await tx.paketPelatihanProgramInstruktur.createMany({
+            data: normalizedInstrukturs.map((item) => ({
+              paketPelatihanProgramId: linkId,
+              source: item.source,
+              peran: item.peran,
+              userId: item.source === "SIMPEG" ? item.refId : null,
+              outsourcingId: item.source === "OUTSOURCING" ? item.refId : null,
+            })),
+          });
+        }
+      }
+
+      return tx.paketPelatihanProgram.findUniqueOrThrow({
+        where: { id: linkId },
+        include: {
+          program: {
+            select: {
+              id: true,
+              code: true,
+              title: true,
+              version: true,
+              totalModules: true,
+              totalDuration: true,
+              type: true,
+              vocationalName: true,
+              publishedAt: true,
+            },
+          },
+          instrukturs: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  nama: true,
+                  nip: true,
+                  jabatan: true,
+                  unitKerja: true,
+                },
+              },
+              outsourcing: {
+                select: {
+                  id: true,
+                  namaLengkap: true,
+                  nik: true,
+                  asalInstansi: true,
+                },
+              },
+            },
+            orderBy: [{ peran: "asc" }, { createdAt: "asc" }],
           },
         },
-      },
+      });
     });
 
     await catatLogAktivitas({
@@ -117,7 +216,7 @@ export async function PATCH(
       userName: session.user.nama,
       aksi: "UBAH_JADWAL_PROGRAM_PAKET_PELATIHAN",
       modul: "PELATIHAN_PAKET",
-      detail: `Mengubah jadwal program "${existing.program.title}" (v${existing.program.version}) pada paket "${existing.paketPelatihan.jenisPelatihan.jenisPelatihan} - Batch ${existing.paketPelatihan.batch} (${existing.paketPelatihan.tahun})": mulai ${parsedDate ? parsedDate.toISOString().slice(0, 10) : "Default Paket"}, masuk khusus (${customMasukDates.length}), libur khusus (${customLiburDates.length}).`,
+      detail: `Mengubah jadwal & instruktur program "${existing.program.title}" (v${existing.program.version}) pada paket "${existing.paketPelatihan.jenisPelatihan.jenisPelatihan} - Batch ${existing.paketPelatihan.batch} (${existing.paketPelatihan.tahun})": mulai ${parsedDate ? parsedDate.toISOString().slice(0, 10) : "Default Paket"}, masuk khusus (${customMasukDates.length}), libur khusus (${customLiburDates.length}), instruktur (${updated.instrukturs.length}).`,
       dataSebelum: existing,
       dataSesudah: updated,
       ipAddress: extractClientIp(req.headers),
@@ -126,9 +225,7 @@ export async function PATCH(
     return NextResponse.json({
       success: true,
       data: updated,
-      message: parsedDate
-        ? `Tanggal mulai program "${existing.program.title}" berhasil diperbarui.`
-        : `Tanggal mulai program "${existing.program.title}" dikembalikan ke default paket.`,
+      message: `Jadwal & instruktur program "${existing.program.title}" berhasil diperbarui.`,
     });
   } catch (error) {
     console.error("[PATCH PROGRAM JADWAL] Error:", error);

@@ -421,7 +421,7 @@ export function LogAktivitasClient() {
       {/* Modal Detail JSON Lengkap + Perbandingan Sebelum & Sesudah */}
       {selectedLog && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="log-json-modal-title"

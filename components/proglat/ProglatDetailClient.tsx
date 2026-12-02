@@ -623,7 +623,7 @@ export function ProglatDetailClient({
                 <button
                   type="submit"
                   disabled={savingProgram}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-[13px] font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-[13px] font-semibold text-white hover:bg-blue-900 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
                 >
                   <IconCheckCircleFill className="h-4 w-4" />
                   {savingProgram ? "Menyimpan..." : "Simpan Ringkasan"}

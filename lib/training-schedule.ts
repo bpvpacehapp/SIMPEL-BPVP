@@ -175,3 +175,36 @@ export function calculateTrainingSchedule(params: {
     skippedCustomLiburDates,
   };
 }
+
+/**
+ * Menentukan metode pelaksanaan program berdasarkan daftar tanggal efektif, online, dan offline.
+ */
+export function getProgramMetode(
+  effectiveDates: string[],
+  customOnlineDates?: string[],
+  customOfflineDates?: string[]
+): "Offline" | "Online" | "Blended" | "Belum Ditentukan" {
+  if (!effectiveDates.length) {
+    return "Belum Ditentukan";
+  }
+  const onlineSet = new Set(
+    (customOnlineDates || [])
+      .map((d) => toDateOnlyString(d))
+      .filter((d): d is string => Boolean(d))
+  );
+  const offlineSet = new Set(
+    (customOfflineDates || [])
+      .map((d) => toDateOnlyString(d))
+      .filter((d): d is string => Boolean(d))
+  );
+  let onlineCount = 0;
+  let offlineCount = 0;
+  for (const d of effectiveDates) {
+    if (onlineSet.has(d)) onlineCount += 1;
+    else if (offlineSet.has(d)) offlineCount += 1;
+  }
+  if (onlineCount > 0 && offlineCount > 0) return "Blended";
+  if (onlineCount > 0) return "Online";
+  if (offlineCount > 0) return "Offline";
+  return "Belum Ditentukan";
+}

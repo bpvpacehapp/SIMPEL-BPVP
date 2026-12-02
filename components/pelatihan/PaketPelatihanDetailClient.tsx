@@ -11,12 +11,14 @@ import type { HariLiburItem } from "@/lib/hari-libur";
 import {
   calculateTrainingSchedule,
   formatDateOnlyId,
+  getProgramMetode,
   toDateOnlyString,
 } from "@/lib/training-schedule";
 import {
   IconArrowLeftFill,
   IconCheckCircleFill,
   IconCloseFill,
+  IconDownloadFill,
   IconEditFill,
   IconEyeFill,
   IconPlusFill,
@@ -27,6 +29,7 @@ import {
   PaketPelatihanModal,
   type PaketPelatihanRecord,
 } from "./PaketPelatihanModal";
+import { PaketMatrixPreviewModal } from "./PaketMatrixPreviewModal";
 
 export interface LocalProglatOption {
   id: string;
@@ -39,17 +42,42 @@ export interface LocalProglatOption {
   publishedAt: string | null;
 }
 
+export interface ProgramInstrukturRecord {
+  id: string;
+  source: "SIMPEG" | "OUTSOURCING";
+  peran: "UTAMA" | "PENGGANTI";
+  userId: string | null;
+  outsourcingId: string | null;
+  user?: {
+    id: string;
+    nama: string;
+    nip: string | null;
+    jabatan: string | null;
+    unitKerja: string | null;
+  } | null;
+  outsourcing?: {
+    id: string;
+    namaLengkap: string;
+    nik: string;
+    asalInstansi: string;
+  } | null;
+}
+
 export interface LinkedPaketProgram {
   id: string;
   paketPelatihanId: string;
   programId: string;
   tglMulaiPelatihan: string | null;
+  sabtuMasuk: boolean | null;
   customMasukDates: string[];
   customLiburDates: string[];
+  customOnlineDates: string[];
+  customOfflineDates: string[];
   createdAt: string;
   program: LocalProglatOption & {
     vocationalName: string | null;
   };
+  instrukturs?: ProgramInstrukturRecord[];
 }
 
 interface VersionCheckPrompt {
@@ -71,12 +99,23 @@ interface VersionCheckPrompt {
   };
 }
 
+interface ProgramInstrukturDraft {
+  key: string;
+  source: "SIMPEG" | "OUTSOURCING";
+  refId: string;
+  peran: "UTAMA" | "PENGGANTI";
+  nama: string;
+  subtitle: string;
+}
+
 interface PaketPelatihanDetailClientProps {
   userRole: Role;
   paket: PaketPelatihanRecord;
   initialPrograms: LinkedPaketProgram[];
   localProglatOptions: LocalProglatOption[];
   jenisOptions: SelectOption[];
+  simpegUserOptions: SelectOption[];
+  outsourcingOptions: SelectOption[];
   initialHolidays: HariLiburItem[];
   initialHolidayError?: string | null;
 }
@@ -102,6 +141,8 @@ export function PaketPelatihanDetailClient({
   initialPrograms,
   localProglatOptions,
   jenisOptions,
+  simpegUserOptions,
+  outsourcingOptions,
   initialHolidays,
   initialHolidayError = null,
 }: PaketPelatihanDetailClientProps) {
@@ -112,6 +153,7 @@ export function PaketPelatihanDetailClient({
   const [linkedPrograms, setLinkedPrograms] =
     useState<LinkedPaketProgram[]>(initialPrograms);
   const [editModalOpen, setEditModalOpen] = useState(false);
+  const [matrixPreviewOpen, setMatrixPreviewOpen] = useState(false);
 
   // Data Hari Libur SIMPEG
   const [holidays, setHolidays] = useState<HariLiburItem[]>(initialHolidays);
@@ -126,8 +168,21 @@ export function PaketPelatihanDetailClient({
   );
   const [useDefaultStartDate, setUseDefaultStartDate] = useState(true);
   const [customStartDate, setCustomStartDate] = useState("");
+  const [programSabtuMasuk, setProgramSabtuMasuk] = useState<boolean | null>(
+    null
+  );
   const [customMasukDates, setCustomMasukDates] = useState<string[]>([]);
   const [customLiburDates, setCustomLiburDates] = useState<string[]>([]);
+  const [customOnlineDates, setCustomOnlineDates] = useState<string[]>([]);
+  const [customOfflineDates, setCustomOfflineDates] = useState<string[]>([]);
+  const [calendarClickMode, setCalendarClickMode] = useState<
+    "HOLIDAY" | "ONLINE" | "OFFLINE"
+  >("HOLIDAY");
+  const [programInstrukturs, setProgramInstrukturs] = useState<
+    ProgramInstrukturDraft[]
+  >([]);
+  const [addInstModalOpen, setAddInstModalOpen] = useState(false);
+  const [selectedInstId, setSelectedInstId] = useState("");
   const [savingSchedule, setSavingSchedule] = useState(false);
 
   // Modal Tambah Program ke Batch
@@ -233,12 +288,152 @@ export function PaketPelatihanDetailClient({
       setUseDefaultStartDate(true);
       setCustomStartDate(toDateOnlyString(paket.tglMulaiPelatihan) || "");
     }
+    setProgramSabtuMasuk(
+      typeof item.sabtuMasuk === "boolean" ? item.sabtuMasuk : null
+    );
     setCustomMasukDates(item.customMasukDates ?? []);
     setCustomLiburDates(item.customLiburDates ?? []);
+    setCustomOnlineDates(item.customOnlineDates ?? []);
+    setCustomOfflineDates(item.customOfflineDates ?? []);
+    setCalendarClickMode("HOLIDAY");
+    const mappedInst: ProgramInstrukturDraft[] = (item.instrukturs ?? []).map(
+      (inst) => {
+        if (inst.source === "OUTSOURCING") {
+          const refId = inst.outsourcingId || inst.outsourcing?.id || "";
+          return {
+            key: `OUTSOURCING:${refId}`,
+            source: "OUTSOURCING",
+            refId,
+            peran: inst.peran,
+            nama: inst.outsourcing?.namaLengkap || "Instruktur Outsourcing",
+            subtitle: inst.outsourcing?.asalInstansi || inst.outsourcing?.nik || "Outsourcing",
+          };
+        }
+        const refId = inst.userId || inst.user?.id || "";
+        return {
+          key: `SIMPEG:${refId}`,
+          source: "SIMPEG",
+          refId,
+          peran: inst.peran,
+          nama: inst.user?.nama || "Pegawai SIMPEG",
+          subtitle:
+            [inst.user?.nip, inst.user?.jabatan].filter(Boolean).join(" • ") ||
+            "SIMPEG",
+        };
+      }
+    );
+    setProgramInstrukturs(mappedInst);
+    setAddInstModalOpen(false);
+    setSelectedInstId("");
   };
+
+  const availableInstrukturOptions = useMemo<SelectOption[]>(() => {
+    const usedKeys = new Set(programInstrukturs.map((i) => i.key));
+    const simpegList = simpegUserOptions
+      .filter((opt) => !usedKeys.has(`SIMPEG:${opt.value}`))
+      .map((opt) => ({
+        value: `SIMPEG:${opt.value}`,
+        label: `[SIMPEG] ${opt.label}`,
+      }));
+    const outList = outsourcingOptions
+      .filter((opt) => !usedKeys.has(`OUTSOURCING:${opt.value}`))
+      .map((opt) => ({
+        value: `OUTSOURCING:${opt.value}`,
+        label: `[Outsourcing] ${opt.label}`,
+      }));
+    return [...simpegList, ...outList];
+  }, [programInstrukturs, simpegUserOptions, outsourcingOptions]);
+
+  const handleAddInstruktur = () => {
+    if (!selectedInstId) return;
+    const colonIdx = selectedInstId.indexOf(":");
+    if (colonIdx === -1) return;
+
+    const source = selectedInstId.slice(0, colonIdx) as
+      | "SIMPEG"
+      | "OUTSOURCING";
+    const refId = selectedInstId.slice(colonIdx + 1);
+    const key = `${source}:${refId}`;
+    if (programInstrukturs.some((i) => i.key === key)) return;
+
+    const sourceList =
+      source === "SIMPEG" ? simpegUserOptions : outsourcingOptions;
+    const found = sourceList.find((o) => o.value === refId);
+    if (!found) return;
+
+    const parts = found.label.split(" — ");
+    const nama =
+      source === "OUTSOURCING"
+        ? parts[0]
+        : found.label.split(" (")[0].split(" - ")[0];
+    const subtitle =
+      source === "OUTSOURCING"
+        ? parts[1] || "Outsourcing"
+        : found.label.slice(nama.length).trim() || "SIMPEG";
+
+    setProgramInstrukturs((prev) => [
+      ...prev,
+      {
+        key,
+        source,
+        refId,
+        peran: prev.length === 0 ? "UTAMA" : "PENGGANTI",
+        nama,
+        subtitle,
+      },
+    ]);
+    setSelectedInstId("");
+    setAddInstModalOpen(false);
+  };
+
+  const handleSetUtama = (targetKey: string) => {
+    if (!canEdit || paket.deletedAt) return;
+    setProgramInstrukturs((prev) =>
+      prev.map((item) => ({
+        ...item,
+        peran: item.key === targetKey ? "UTAMA" : "PENGGANTI",
+      }))
+    );
+  };
+
+  const handleRemoveInstruktur = (targetKey: string) => {
+    if (!canEdit || paket.deletedAt) return;
+    setProgramInstrukturs((prev) => {
+      const next = prev.filter((item) => item.key !== targetKey);
+      if (next.length > 0 && !next.some((i) => i.peran === "UTAMA")) {
+        next[0] = { ...next[0], peran: "UTAMA" };
+      }
+      return next;
+    });
+  };
+
+  const effectiveSabtuMasuk = programSabtuMasuk ?? paket.sabtuMasuk;
 
   const toggleCalendarDate = (dateKey: string) => {
     if (!canEdit || paket.deletedAt) return;
+
+    if (calendarClickMode === "ONLINE") {
+      if (!effectiveDateSet.has(dateKey)) return;
+      setCustomOnlineDates((prev) =>
+        prev.includes(dateKey)
+          ? prev.filter((d) => d !== dateKey)
+          : [...prev, dateKey].sort()
+      );
+      setCustomOfflineDates((prev) => prev.filter((d) => d !== dateKey));
+      return;
+    }
+
+    if (calendarClickMode === "OFFLINE") {
+      if (!effectiveDateSet.has(dateKey)) return;
+      setCustomOfflineDates((prev) =>
+        prev.includes(dateKey)
+          ? prev.filter((d) => d !== dateKey)
+          : [...prev, dateKey].sort()
+      );
+      setCustomOnlineDates((prev) => prev.filter((d) => d !== dateKey));
+      return;
+    }
+
     if (customMasukDates.includes(dateKey)) {
       setCustomMasukDates((prev) => prev.filter((d) => d !== dateKey));
       return;
@@ -250,13 +445,16 @@ export function PaketPelatihanDetailClient({
 
     const [y, m, d] = dateKey.split("-").map(Number);
     const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-    const isWeekendOff = dayOfWeek === 0 || (!paket.sabtuMasuk && dayOfWeek === 6);
+    const isWeekendOff =
+      dayOfWeek === 0 || (!effectiveSabtuMasuk && dayOfWeek === 6);
     const isHoliday = holidayMap.has(dateKey);
 
     if (isWeekendOff || isHoliday) {
       setCustomMasukDates((prev) => [...prev, dateKey].sort());
     } else {
       setCustomLiburDates((prev) => [...prev, dateKey].sort());
+      setCustomOnlineDates((prev) => prev.filter((item) => item !== dateKey));
+      setCustomOfflineDates((prev) => prev.filter((item) => item !== dateKey));
     }
   };
 
@@ -269,7 +467,7 @@ export function PaketPelatihanDetailClient({
       startDate: effectiveStart,
       totalJp: detailTarget.program.totalDuration,
       jpPerHari: paket.jamPelatihanPerHari,
-      sabtuMasuk: paket.sabtuMasuk,
+      sabtuMasuk: effectiveSabtuMasuk,
       holidays,
       customMasukDates,
       customLiburDates,
@@ -280,7 +478,7 @@ export function PaketPelatihanDetailClient({
     customStartDate,
     paket.tglMulaiPelatihan,
     paket.jamPelatihanPerHari,
-    paket.sabtuMasuk,
+    effectiveSabtuMasuk,
     holidays,
     customMasukDates,
     customLiburDates,
@@ -387,8 +585,16 @@ export function PaketPelatihanDetailClient({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             tglMulaiPelatihan: useDefaultStartDate ? null : customStartDate,
+            sabtuMasuk: programSabtuMasuk,
             customMasukDates,
             customLiburDates,
+            customOnlineDates,
+            customOfflineDates,
+            instrukturs: programInstrukturs.map(({ source, refId, peran }) => ({
+              source,
+              refId,
+              peran,
+            })),
           }),
         }
       );
@@ -585,19 +791,31 @@ export function PaketPelatihanDetailClient({
           </p>
         </div>
 
-        {canEdit && !paket.deletedAt && (
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => {
-              setSelectedProgramId("");
-              setAddOpen(true);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-800 px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer shrink-0"
+            disabled={linkedPrograms.length === 0}
+            onClick={() => setMatrixPreviewOpen(true)}
+            title="Preview & Download Matrix Jadwal Pelatihan (A4 PDF)"
+            className="inline-flex items-center gap-2 rounded-lg border border-blue-800 bg-white px-4 py-2 text-[13.5px] font-semibold text-blue-800 shadow-sm transition-colors hover:bg-blue-50 disabled:opacity-50 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/60 cursor-pointer"
           >
-            <IconPlusFill className="h-4 w-4" />
-            Tambah Program Pelatihan
+            <IconDownloadFill className="h-4 w-4" />
+            Download Data
           </button>
-        )}
+          {canEdit && !paket.deletedAt && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedProgramId("");
+                setAddOpen(true);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-800 px-4 py-2 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
+            >
+              <IconPlusFill className="h-4 w-4" />
+              Tambah Program Pelatihan
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Card 1: Rincian Lengkap Jadwal & Ketentuan */}
@@ -722,7 +940,7 @@ export function PaketPelatihanDetailClient({
             disabled={reloadingHolidays}
             onClick={() => void handleRefreshHolidays()}
             title="Sinkronkan ulang kalender hari libur dari SIMPEG"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-black transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-black transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer shrink-0"
           >
             <IconRefreshFill
               className={`h-3.5 w-3.5 ${reloadingHolidays ? "animate-spin" : ""}`}
@@ -788,7 +1006,7 @@ export function PaketPelatihanDetailClient({
                     startDate: effectiveStart,
                     totalJp: item.program.totalDuration,
                     jpPerHari: paket.jamPelatihanPerHari,
-                    sabtuMasuk: paket.sabtuMasuk,
+                    sabtuMasuk: item.sabtuMasuk ?? paket.sabtuMasuk,
                     holidays,
                     customMasukDates: item.customMasukDates,
                     customLiburDates: item.customLiburDates,
@@ -810,6 +1028,22 @@ export function PaketPelatihanDetailClient({
                         {item.program.vocationalName && (
                           <div className="text-[11.5px] text-black/60 dark:text-slate-400 mt-0.5">
                             Kejuruan: {item.program.vocationalName}
+                          </div>
+                        )}
+                        {item.instrukturs && item.instrukturs.length > 0 && (
+                          <div className="text-[11.5px] text-blue-800 dark:text-blue-300 mt-0.5">
+                            Instruktur:{" "}
+                            {item.instrukturs
+                              .map((inst) => {
+                                const name =
+                                  inst.source === "OUTSOURCING"
+                                    ? inst.outsourcing?.namaLengkap
+                                    : inst.user?.nama;
+                                return `${name || "-"} (${
+                                  inst.peran === "UTAMA" ? "Utama" : "Pengganti"
+                                })`;
+                              })
+                              .join(", ")}
                           </div>
                         )}
                       </td>
@@ -880,7 +1114,11 @@ export function PaketPelatihanDetailClient({
 
       {/* Modal Tambah Program Pelatihan ke Batch */}
       {addOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
+        >
           <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <div>
@@ -893,9 +1131,10 @@ export function PaketPelatihanDetailClient({
               </div>
               <button
                 type="button"
+                aria-label="Tutup modal"
                 disabled={checkingVersion}
                 onClick={() => setAddOpen(false)}
-                className="rounded-lg p-1.5 text-black/60 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="rounded-lg p-1.5 text-black/60 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <IconCloseFill className="h-4 w-4" />
               </button>
@@ -932,7 +1171,7 @@ export function PaketPelatihanDetailClient({
                 type="button"
                 disabled={checkingVersion}
                 onClick={() => setAddOpen(false)}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13.5px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13.5px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 Batal
               </button>
@@ -940,7 +1179,7 @@ export function PaketPelatihanDetailClient({
                 type="button"
                 disabled={checkingVersion || !selectedProgramId}
                 onClick={() => void handleCheckAndAddProgram()}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-800 px-5 py-2 text-[13.5px] font-semibold text-white hover:bg-blue-900 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-800 px-5 py-2 text-[13.5px] font-semibold text-white hover:bg-blue-900 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <IconPlusFill className="h-4 w-4" />
                 {checkingVersion ? "Memeriksa..." : "Tambahkan ke Batch"}
@@ -952,7 +1191,11 @@ export function PaketPelatihanDetailClient({
 
       {/* Modal Konfirmasi Versi Baru Program */}
       {versionPrompt && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-[2px]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
+        >
           <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 bg-amber-50/70 px-6 py-4 dark:border-slate-800 dark:bg-amber-950/30">
               <h3 className="text-base font-bold text-black dark:text-white">
@@ -1018,7 +1261,7 @@ export function PaketPelatihanDetailClient({
                 type="button"
                 disabled={submittingConfirm}
                 onClick={() => void handleConfirmVersionChoice("use_existing")}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 Tetap Versi Lama (v{versionPrompt.currentProgram.version})
               </button>
@@ -1026,7 +1269,7 @@ export function PaketPelatihanDetailClient({
                 type="button"
                 disabled={submittingConfirm}
                 onClick={() => void handleConfirmVersionChoice("use_latest")}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-800 px-4 py-2 text-[13px] font-semibold text-white hover:bg-blue-900 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-4 py-2 text-[13px] font-semibold text-white hover:bg-blue-900 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
               >
                 <IconCheckCircleFill className="h-4 w-4" />
                 {submittingConfirm
@@ -1040,7 +1283,11 @@ export function PaketPelatihanDetailClient({
 
       {/* Modal Konfirmasi Hapus Program dari Batch */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
+        >
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <h3 className="text-base font-bold text-rose-700 dark:text-rose-400">
@@ -1048,9 +1295,10 @@ export function PaketPelatihanDetailClient({
               </h3>
               <button
                 type="button"
+                aria-label="Tutup modal"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg p-1 text-black/60 hover:bg-slate-100 dark:text-slate-400"
+                className="rounded-lg p-1 text-black/60 hover:bg-slate-100 dark:text-slate-400 cursor-pointer"
               >
                 <IconCloseFill className="h-4 w-4" />
               </button>
@@ -1067,7 +1315,7 @@ export function PaketPelatihanDetailClient({
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
               >
                 Batal
               </button>
@@ -1075,7 +1323,7 @@ export function PaketPelatihanDetailClient({
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleRemoveProgram()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-700 px-4 py-2 text-[13px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-rose-700 px-4 py-2 text-[13px] font-semibold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
               >
                 <IconTrashFill className="h-4 w-4" />
                 {deleting ? "Menghapus..." : "Ya, Hapus"}
@@ -1087,8 +1335,12 @@ export function PaketPelatihanDetailClient({
 
       {/* Modal Detail & Pengaturan Tanggal Mulai Program */}
       {detailTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 sm:p-6 backdrop-blur-[2px]">
-          <div className="flex flex-col w-full max-w-[1540px] max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-2 sm:p-4 backdrop-blur-[2px]"
+        >
+          <div className="flex flex-col w-[98vw] max-w-[1720px] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
             <div className="shrink-0 flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <div>
                 <h3 className="text-lg font-bold text-black dark:text-white">
@@ -1110,8 +1362,8 @@ export function PaketPelatihanDetailClient({
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto visible-scrollbar p-4 sm:p-5 space-y-4">
-              {/* Info Durasi Program & Paket */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px]">
+              {/* Info Durasi Program, Paket & Estimasi Selesai */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-[13px]">
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60">
                   <div className="font-semibold text-black/65 dark:text-slate-400">
                     Total Durasi
@@ -1141,15 +1393,33 @@ export function PaketPelatihanDetailClient({
                     Sabtu Masuk
                   </div>
                   <div className="mt-0.5 text-base font-bold text-black dark:text-white">
-                    {paket.sabtuMasuk ? "Masuk" : "Libur"}
+                    {effectiveSabtuMasuk ? "Masuk" : "Libur"}
                   </div>
+                </div>
+                <div className="col-span-2 sm:col-span-1 rounded-xl border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/60 dark:bg-blue-950/30">
+                  <div className="font-semibold text-blue-800 dark:text-blue-300">
+                    Estimasi Selesai
+                  </div>
+                  <div className="mt-0.5 text-base font-bold text-blue-900 dark:text-blue-200">
+                    {previewSchedule
+                      ? formatDateOnlyId(previewSchedule.endDate)
+                      : "-"}
+                  </div>
+                  {previewSchedule && (
+                    <div className="mt-0.5 text-[11px] text-blue-800/75 dark:text-blue-300/80">
+                      {previewSchedule.calendarDays} hari kalender
+                      {previewSchedule.skippedHolidays.length > 0
+                        ? ` • ${previewSchedule.skippedHolidays.length} libur`
+                        : ""}
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* 2-Kolom: Kiri (Tanggal Mulai + Hasil) | Kanan (Semua Bulan Kalender Program) */}
+              {/* 2-Kolom: Kiri (Tanggal Mulai + Instruktur) | Kanan (Semua Bulan Kalender Program) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 {/* KOLOM KIRI */}
-                <div className="lg:col-span-4 space-y-4">
+                <div className="lg:col-span-5 space-y-4">
                   {/* Pengaturan Tanggal Mulai */}
                   <div className="rounded-xl border border-slate-200 p-4 space-y-3 dark:border-slate-800">
                     <div className="text-sm font-bold text-black dark:text-white">
@@ -1207,135 +1477,302 @@ export function PaketPelatihanDetailClient({
                         />
                       </div>
                     )}
+
+                    {/* Ketentuan Hari Sabtu Per Program */}
+                    <div className="border-t border-slate-200 pt-3 space-y-2 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-black dark:text-white">
+                          Ketentuan Hari Sabtu
+                        </span>
+                        <span className="text-[11px] text-black/60 dark:text-slate-400">
+                          Default Paket: {paket.sabtuMasuk ? "Masuk" : "Libur"}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-5 pt-0.5">
+                        <label className="inline-flex items-center gap-2 text-sm text-black dark:text-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            disabled={!canEdit || Boolean(paket.deletedAt)}
+                            checked={effectiveSabtuMasuk === true}
+                            onChange={() =>
+                              setProgramSabtuMasuk(
+                                paket.sabtuMasuk === true ? null : true
+                              )
+                            }
+                            className="h-4 w-4 rounded accent-blue-800 cursor-pointer"
+                          />
+                          <span>Masuk</span>
+                        </label>
+                        <label className="inline-flex items-center gap-2 text-sm text-black dark:text-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            disabled={!canEdit || Boolean(paket.deletedAt)}
+                            checked={effectiveSabtuMasuk === false}
+                            onChange={() =>
+                              setProgramSabtuMasuk(
+                                paket.sabtuMasuk === false ? null : false
+                              )
+                            }
+                            className="h-4 w-4 rounded accent-blue-800 cursor-pointer"
+                          />
+                          <span>Libur</span>
+                        </label>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Hasil Kalkulasi Selesai & Tabel Hari Libur */}
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4 space-y-3.5 dark:border-blue-900/60 dark:bg-blue-950/25">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-bold uppercase tracking-wide text-blue-800 dark:text-blue-300">
-                          Estimasi Tanggal Penyelesaian
+                  {/* Pengaturan Instruktur Program (Tabel + Toggle Utama) */}
+                  <div className="rounded-xl border border-slate-200 p-4 space-y-3 dark:border-slate-800">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-bold text-black dark:text-white">
+                          Instruktur Program ({programInstrukturs.length})
                         </div>
-                        <div className="mt-1 text-2xl font-bold text-blue-900 dark:text-blue-200">
-                          {previewSchedule
-                            ? formatDateOnlyId(previewSchedule.endDate)
-                            : "-"}
-                        </div>
-                        {previewSchedule &&
-                          previewSchedule.firstEffectiveDate !==
-                            previewSchedule.requestedStartDate && (
-                            <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
-                              Mulai efektif pada{" "}
-                              <strong>
-                                {formatDateOnlyId(
-                                  previewSchedule.firstEffectiveDate
-                                )}
-                              </strong>{" "}
-                              karena tanggal awal libur.
-                            </p>
-                          )}
+                        <p className="text-[11px] text-black/60 dark:text-slate-400">
+                          Aktifkan toggle untuk menentukan 1 Instruktur Utama.
+                        </p>
                       </div>
-                      {previewSchedule && (
-                        <div className="text-right text-xs text-black/75 dark:text-slate-300 space-y-0.5">
-                          <div>
-                            Rentang kalender:{" "}
-                            <strong>{previewSchedule.calendarDays} hari</strong>
-                          </div>
-                          <div>
-                            Akhir pekan dilewati:{" "}
-                            <strong>
-                              {previewSchedule.skippedWeekendDays} hari
-                            </strong>
-                          </div>
-                          <div>
-                            Libur nasional dilewati:{" "}
-                            <strong>
-                              {previewSchedule.skippedHolidays.length} hari
-                            </strong>
-                          </div>
-                        </div>
+                      {canEdit && !paket.deletedAt && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedInstId("");
+                            setAddInstModalOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-blue-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer shrink-0"
+                        >
+                          <IconPlusFill className="h-3.5 w-3.5" />
+                          Tambah Instruktur
+                        </button>
                       )}
                     </div>
 
-                    {previewSchedule &&
-                    previewSchedule.skippedHolidays.length > 0 ? (
-                      <div className="border-t border-blue-200/80 pt-3 dark:border-blue-900/50 space-y-2">
-                        <div className="text-xs font-bold text-black dark:text-slate-200">
-                          Hari Libur Nasional / Cuti Bersama yang Dilewati
-                        </div>
-                        <div className="overflow-hidden rounded-lg border border-blue-200/80 bg-white dark:border-blue-900/50 dark:bg-slate-900">
-                          <div className="max-h-40 overflow-y-auto visible-scrollbar">
-                            <table className="w-full border-collapse text-xs">
-                              <thead className="sticky top-0 bg-slate-100 font-bold text-black dark:bg-slate-800 dark:text-white">
-                                <tr>
-                                  <th className="w-9 border-b border-slate-200 px-2 py-2 text-center dark:border-slate-700">
-                                    No
-                                  </th>
-                                  <th className="w-28 border-b border-slate-200 px-2.5 py-2 text-left dark:border-slate-700">
-                                    Tanggal
-                                  </th>
-                                  <th className="border-b border-slate-200 px-2.5 py-2 text-left dark:border-slate-700">
-                                    Keterangan
-                                  </th>
-                                  <th className="w-28 border-b border-slate-200 px-2 py-2 text-center dark:border-slate-700">
-                                    Jenis
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                                {previewSchedule.skippedHolidays.map((h, i) => (
+                    {/* Tabel Instruktur Terpilih */}
+                    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
+                      <div className="max-h-60 overflow-y-auto visible-scrollbar">
+                        <table className="w-full border-collapse text-xs">
+                          <thead className="sticky top-0 bg-slate-100 font-bold text-black dark:bg-slate-800 dark:text-white">
+                            <tr>
+                              <th className="w-9 border-b border-slate-200 px-2 py-2 text-center dark:border-slate-700">
+                                No
+                              </th>
+                              <th className="border-b border-slate-200 px-2.5 py-2 text-left dark:border-slate-700">
+                                Instruktur
+                              </th>
+                              <th className="w-20 border-b border-slate-200 px-2 py-2 text-center dark:border-slate-700">
+                                Utama
+                              </th>
+                              {canEdit && !paket.deletedAt && (
+                                <th className="w-24 border-b border-slate-200 px-2 py-2 text-center dark:border-slate-700">
+                                  Aksi
+                                </th>
+                              )}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            {programInstrukturs.length === 0 ? (
+                              <tr>
+                                <td
+                                  colSpan={canEdit && !paket.deletedAt ? 4 : 3}
+                                  className="px-3 py-5 text-center text-black/55 dark:text-slate-400"
+                                >
+                                  Belum ada instruktur ditambahkan.
+                                </td>
+                              </tr>
+                            ) : (
+                              programInstrukturs.map((inst, idx) => {
+                                const isUtama = inst.peran === "UTAMA";
+                                return (
                                   <tr
-                                    key={h.date}
+                                    key={inst.key}
                                     className="odd:bg-white even:bg-slate-50/70 dark:odd:bg-slate-900 dark:even:bg-slate-800/40"
                                   >
-                                    <td className="px-2 py-1.5 text-center text-black dark:text-slate-200">
-                                      {i + 1}
+                                    <td className="px-2 py-2 text-center text-black dark:text-slate-200">
+                                      {idx + 1}
                                     </td>
-                                    <td className="px-2.5 py-1.5 font-medium text-black dark:text-slate-100 whitespace-nowrap">
-                                      {formatDateOnlyId(h.date)}
+                                    <td className="px-2.5 py-2 text-left">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="font-semibold text-black dark:text-white">
+                                          {inst.nama}
+                                        </span>
+                                        <span
+                                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                            inst.source === "SIMPEG"
+                                              ? "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                              : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                          }`}
+                                        >
+                                          {inst.source === "SIMPEG"
+                                            ? "SIMPEG"
+                                            : "Outsourcing"}
+                                        </span>
+                                      </div>
+                                      <div className="text-[11px] text-black/60 dark:text-slate-400 mt-0.5">
+                                        {inst.subtitle}
+                                      </div>
                                     </td>
-                                    <td className="px-2.5 py-1.5 text-black dark:text-slate-200">
-                                      {h.name}
-                                    </td>
-                                    <td className="px-2 py-1.5 text-center">
-                                      <span
-                                        className={`inline-block rounded px-1.5 py-0.5 text-[10.5px] font-semibold ${
-                                          h.isJointHoliday
-                                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                            : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                    <td className="px-2 py-2 text-center">
+                                      <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={isUtama}
+                                        aria-label={`Jadikan ${inst.nama} sebagai Instruktur Utama`}
+                                        disabled={!canEdit || Boolean(paket.deletedAt)}
+                                        onClick={() => handleSetUtama(inst.key)}
+                                        title={
+                                          isUtama
+                                            ? "Instruktur Utama aktif"
+                                            : "Aktifkan untuk menjadikan Instruktur Utama"
+                                        }
+                                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                                          isUtama
+                                            ? "bg-blue-800 dark:bg-blue-600"
+                                            : "bg-slate-300 dark:bg-slate-700"
+                                        } ${
+                                          canEdit && !paket.deletedAt
+                                            ? "cursor-pointer"
+                                            : "cursor-default opacity-70"
                                         }`}
                                       >
-                                        {h.isJointHoliday
-                                          ? "Cuti Bersama"
-                                          : "Libur Nasional"}
-                                      </span>
+                                        <span
+                                          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                                            isUtama
+                                              ? "translate-x-4.5"
+                                              : "translate-x-0.5"
+                                          }`}
+                                        />
+                                      </button>
                                     </td>
+                                    {canEdit && !paket.deletedAt && (
+                                      <td className="px-2 py-2 text-center">
+                                        <button
+                                          type="button"
+                                          aria-label={`Hapus ${inst.nama}`}
+                                          onClick={() =>
+                                            handleRemoveInstruktur(inst.key)
+                                          }
+                                          className="inline-flex items-center gap-1 rounded-lg border border-rose-600 bg-white px-2.5 py-1 text-[11.5px] font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-rose-500 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/50 cursor-pointer"
+                                        >
+                                          <IconTrashFill className="h-3 w-3" />
+                                          Hapus
+                                        </button>
+                                      </td>
+                                    )}
                                   </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
                       </div>
-                    ) : (
-                      <p className="border-t border-blue-200/80 pt-2.5 text-xs text-black/65 dark:border-blue-900/50 dark:text-slate-400">
-                        Tidak ada hari libur nasional/cuti bersama pada rentang pelatihan ini.
-                      </p>
-                    )}
+                    </div>
                   </div>
                 </div>
 
                 {/* KOLOM KANAN: SEMUA BULAN KALENDER PROGRAM DALAM SATU FRAME */}
-                <div className="lg:col-span-8 rounded-xl border border-slate-200 bg-white p-4 space-y-3.5 dark:border-slate-800 dark:bg-slate-950/40">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-sm font-bold text-black dark:text-white">
-                        Kalender Penyesuaian Hari ({programMonths.length} Bulan)
+                <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-4 space-y-3.5 dark:border-slate-800 dark:bg-slate-950/40">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-black dark:text-white">
+                          Kalender Penyesuaian Hari ({programMonths.length} Bulan)
+                        </span>
+                        {previewSchedule && (
+                          <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:bg-blue-900/50 dark:text-blue-200">
+                            Metode:{" "}
+                            {getProgramMetode(
+                              previewSchedule.effectiveDates,
+                              customOnlineDates,
+                              customOfflineDates
+                            )}
+                          </span>
+                        )}
                       </div>
-                      <p className="text-xs text-black/60 dark:text-slate-400">
-                        Menampilkan seluruh bulan selama masa program. Klik tanggal untuk meliburkan hari kerja atau membuat tanggal merah masuk.
+                      <p className="text-xs text-black/60 dark:text-slate-400 mt-0.5">
+                        {calendarClickMode === "ONLINE"
+                          ? "Klik tanggal masa program (abu-abu) untuk menandai sesi Online."
+                          : calendarClickMode === "OFFLINE"
+                            ? "Klik tanggal masa program (abu-abu) untuk menandai sesi Offline."
+                            : "Klik tanggal untuk meliburkan hari kerja atau membuat tanggal merah masuk."}
                       </p>
                     </div>
+
+                    {canEdit && !paket.deletedAt && (
+                      <div className="flex flex-col gap-1.5 w-full sm:w-56 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setCalendarClickMode("HOLIDAY")}
+                          className={`flex items-center justify-between rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            calendarClickMode === "HOLIDAY"
+                              ? "border-blue-800 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-200"
+                              : "border-slate-200 bg-white text-black/75 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                          }`}
+                        >
+                          <span>Tandai Libur / Masuk</span>
+                          {calendarClickMode === "HOLIDAY" && (
+                            <span className="h-2 w-2 rounded-full bg-blue-700 dark:bg-blue-400" />
+                          )}
+                        </button>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setCalendarClickMode("ONLINE")}
+                            className={`flex-1 flex items-center justify-between rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              calendarClickMode === "ONLINE"
+                                ? "border-rose-500 bg-rose-500 text-white"
+                                : "border-slate-200 bg-white text-black/75 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                            }`}
+                          >
+                            <span>Tandai Online</span>
+                          </button>
+                          {calendarClickMode === "ONLINE" && previewSchedule && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCustomOnlineDates([
+                                  ...previewSchedule.effectiveDates,
+                                ]);
+                                setCustomOfflineDates([]);
+                              }}
+                              title="Tandai seluruh masa program menjadi Online"
+                              className="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-950/50 dark:text-rose-200 cursor-pointer shrink-0"
+                            >
+                              Semua
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setCalendarClickMode("OFFLINE")}
+                            className={`flex-1 flex items-center justify-between rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                              calendarClickMode === "OFFLINE"
+                                ? "border-emerald-600 bg-emerald-600 text-white"
+                                : "border-slate-200 bg-white text-black/75 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                            }`}
+                          >
+                            <span>Tandai Offline</span>
+                          </button>
+                          {calendarClickMode === "OFFLINE" && previewSchedule && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCustomOfflineDates([
+                                  ...previewSchedule.effectiveDates,
+                                ]);
+                                setCustomOnlineDates([]);
+                              }}
+                              title="Tandai seluruh masa program menjadi Offline"
+                              className="rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-200 cursor-pointer shrink-0"
+                            >
+                              Semua
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Grid Multi-Bulan */}
@@ -1360,7 +1797,7 @@ export function PaketPelatihanDetailClient({
                           <div>Jum</div>
                           <div
                             className={
-                              !paket.sabtuMasuk
+                              !effectiveSabtuMasuk
                                 ? "text-rose-600 dark:text-rose-400"
                                 : ""
                             }
@@ -1386,20 +1823,38 @@ export function PaketPelatihanDetailClient({
                               Date.UTC(y, m - 1, d)
                             ).getUTCDay();
                             const isWeekendOff =
-                              dow === 0 || (!paket.sabtuMasuk && dow === 6);
+                              dow === 0 || (!effectiveSabtuMasuk && dow === 6);
                             const holiday = holidayMap.get(dateKey);
                             const isCustomMasuk =
                               customMasukDates.includes(dateKey);
                             const isCustomLibur =
                               customLiburDates.includes(dateKey);
                             const isEffective = effectiveDateSet.has(dateKey);
+                            const isOnline =
+                              isEffective && customOnlineDates.includes(dateKey);
+                            const isOffline =
+                              isEffective &&
+                              !isOnline &&
+                              customOfflineDates.includes(dateKey);
 
                             let cellClass =
                               "border border-slate-200 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
                             let statusLabel =
-                              "Hari kerja normal — Klik untuk liburkan";
+                              "Di luar masa program — Klik untuk liburkan";
 
-                            if (isCustomMasuk) {
+                            if (isOnline) {
+                              cellClass = `border border-rose-400 bg-rose-200 text-rose-950 font-bold hover:bg-rose-300 dark:border-rose-500 dark:bg-rose-700/70 dark:text-rose-50${
+                                isCustomMasuk ? " ring-2 ring-blue-400" : ""
+                              }`;
+                              statusLabel =
+                                "Pelatihan Online — Klik untuk ubah";
+                            } else if (isOffline) {
+                              cellClass = `border border-emerald-500 bg-emerald-200 text-emerald-950 font-bold hover:bg-emerald-300 dark:border-emerald-500 dark:bg-emerald-700/70 dark:text-emerald-50${
+                                isCustomMasuk ? " ring-2 ring-blue-400" : ""
+                              }`;
+                              statusLabel =
+                                "Pelatihan Offline — Klik untuk ubah";
+                            } else if (isCustomMasuk) {
                               cellClass =
                                 "border border-blue-800 bg-blue-700 text-white ring-2 ring-blue-300 hover:bg-blue-800 dark:border-blue-500 dark:bg-blue-600 dark:ring-blue-500/50";
                               statusLabel =
@@ -1411,9 +1866,13 @@ export function PaketPelatihanDetailClient({
                                 "Diliburkan Manual (Override) — Klik untuk kembalikan ke default";
                             } else if (isEffective) {
                               cellClass =
-                                "border border-blue-300 bg-blue-100 text-blue-900 font-bold hover:bg-blue-200 dark:border-blue-700 dark:bg-blue-900/50 dark:text-blue-200";
+                                "border border-slate-300 bg-slate-200 text-slate-900 font-bold hover:bg-slate-300 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:bg-slate-600";
                               statusLabel =
-                                "Hari pelatihan efektif — Klik untuk liburkan";
+                                calendarClickMode === "ONLINE"
+                                  ? "Masa Program — Klik untuk tandai Online"
+                                  : calendarClickMode === "OFFLINE"
+                                    ? "Masa Program — Klik untuk tandai Offline"
+                                    : "Masa Program (Belum ditandai Online/Offline) — Klik untuk liburkan";
                             } else if (holiday) {
                               cellClass =
                                 "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300";
@@ -1448,10 +1907,18 @@ export function PaketPelatihanDetailClient({
                   </div>
 
                   {/* Legend */}
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 pt-2.5 text-[11.5px] text-black/75 dark:border-slate-800 dark:text-slate-300">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 pt-2.5 text-[11.5px] text-black/75 dark:border-slate-800 dark:text-slate-300">
                     <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded border border-blue-300 bg-blue-100 dark:border-blue-700 dark:bg-blue-900/50" />
-                      <span>Hari Pelatihan Efektif</span>
+                      <span className="h-3 w-3 rounded border border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700" />
+                      <span>Masa Program</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded border border-emerald-500 bg-emerald-200 dark:border-emerald-500 dark:bg-emerald-700/70" />
+                      <span>Offline</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-3 w-3 rounded border border-rose-400 bg-rose-200 dark:border-rose-500 dark:bg-rose-700/70" />
+                      <span>Online</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <span className="h-3 w-3 rounded border border-rose-200 bg-rose-50 dark:border-rose-800/60 dark:bg-rose-950/40" />
@@ -1469,12 +1936,18 @@ export function PaketPelatihanDetailClient({
 
                   {/* Ringkasan Override */}
                   {(customMasukDates.length > 0 ||
-                    customLiburDates.length > 0) && (
+                    customLiburDates.length > 0 ||
+                    customOnlineDates.length > 0 ||
+                    customOfflineDates.length > 0) && (
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 space-y-2 dark:border-slate-800 dark:bg-slate-900/60">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-black dark:text-slate-200">
                           Penyesuaian Aktif (
-                          {customMasukDates.length + customLiburDates.length})
+                          {customMasukDates.length +
+                            customLiburDates.length +
+                            customOnlineDates.length +
+                            customOfflineDates.length}
+                          )
                         </span>
                         {canEdit && !paket.deletedAt && (
                           <button
@@ -1482,6 +1955,8 @@ export function PaketPelatihanDetailClient({
                             onClick={() => {
                               setCustomMasukDates([]);
                               setCustomLiburDates([]);
+                              setCustomOnlineDates([]);
+                              setCustomOfflineDates([]);
                             }}
                             className="text-xs font-semibold text-rose-700 hover:underline dark:text-rose-400 cursor-pointer"
                           >
@@ -1490,6 +1965,38 @@ export function PaketPelatihanDetailClient({
                         )}
                       </div>
                       <div className="flex flex-wrap gap-1.5 text-[11px]">
+                        {customOfflineDates.map((d) => (
+                          <button
+                            key={`off-${d}`}
+                            type="button"
+                            disabled={!canEdit || Boolean(paket.deletedAt)}
+                            onClick={() =>
+                              setCustomOfflineDates((prev) =>
+                                prev.filter((item) => item !== d)
+                              )
+                            }
+                            title="Klik untuk hapus tanda Offline"
+                            className="rounded-md bg-emerald-200 px-2 py-0.5 font-semibold text-emerald-950 hover:bg-emerald-300 dark:bg-emerald-700/70 dark:text-emerald-100 cursor-pointer"
+                          >
+                            Offline: {formatDateOnlyId(d)} &times;
+                          </button>
+                        ))}
+                        {customOnlineDates.map((d) => (
+                          <button
+                            key={`on-${d}`}
+                            type="button"
+                            disabled={!canEdit || Boolean(paket.deletedAt)}
+                            onClick={() =>
+                              setCustomOnlineDates((prev) =>
+                                prev.filter((item) => item !== d)
+                              )
+                            }
+                            title="Klik untuk kembalikan ke Offline"
+                            className="rounded-md bg-rose-200 px-2 py-0.5 font-semibold text-rose-950 hover:bg-rose-300 dark:bg-rose-700/70 dark:text-rose-100 cursor-pointer"
+                          >
+                            Online: {formatDateOnlyId(d)} &times;
+                          </button>
+                        ))}
                         {customMasukDates.map((d) => (
                           <button
                             key={`in-${d}`}
@@ -1546,6 +2053,78 @@ export function PaketPelatihanDetailClient({
         </div>
       )}
 
+      {/* Sub-Modal: Tambah Instruktur Program (Pencarian Tunggal SIMPEG & Outsourcing) */}
+      {detailTarget && addInstModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
+        >
+          <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+              <div>
+                <h3 className="text-base font-bold text-black dark:text-white">
+                  Tambah Instruktur Program
+                </h3>
+                <p className="text-xs text-black/65 dark:text-slate-400 mt-0.5">
+                  Cari pegawai SIMPEG maupun instruktur outsourcing dalam satu kolom pencarian.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup modal"
+                onClick={() => setAddInstModalOpen(false)}
+                className="rounded-lg p-1.5 text-black/60 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <IconCloseFill className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3">
+              <label className="block text-[13.5px] font-semibold text-black dark:text-white">
+                Pilih Instruktur (SIMPEG / Outsourcing){" "}
+                <span className="text-rose-600">*</span>
+              </label>
+              <SearchableSelect
+                value={selectedInstId}
+                onChange={setSelectedInstId}
+                options={availableInstrukturOptions}
+                placeholder="Ketik nama, NIP, atau asal instansi..."
+                searchPlaceholder="Cari nama pegawai SIMPEG atau outsourcing..."
+                emptyText="Tidak ada instruktur tersedia atau semua sudah ditambahkan."
+                searchable
+                clearable
+                showResetOption={false}
+              />
+              <p className="text-xs text-black/60 dark:text-slate-400">
+                {programInstrukturs.length === 0
+                  ? "Instruktur pertama yang ditambahkan akan otomatis berstatus sebagai Instruktur Utama."
+                  : "Instruktur baru berstatus Pengganti (dapat dijadikan Utama melalui toggle di tabel)."}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/60">
+              <button
+                type="button"
+                onClick={() => setAddInstModalOpen(false)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13.5px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!selectedInstId}
+                onClick={handleAddInstruktur}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-800 px-5 py-2 text-[13.5px] font-semibold text-white hover:bg-blue-900 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
+              >
+                <IconPlusFill className="h-4 w-4" />
+                Tambahkan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal Ubah Paket Pelatihan */}
       <PaketPelatihanModal
         open={editModalOpen}
@@ -1553,6 +2132,15 @@ export function PaketPelatihanDetailClient({
         onSuccess={() => router.refresh()}
         editingData={paket}
         jenisOptions={jenisOptions}
+      />
+
+      {/* Modal Preview & Download Matrix Jadwal A4 */}
+      <PaketMatrixPreviewModal
+        open={matrixPreviewOpen}
+        onClose={() => setMatrixPreviewOpen(false)}
+        paket={paket}
+        programs={linkedPrograms}
+        holidays={holidays}
       />
     </div>
   );

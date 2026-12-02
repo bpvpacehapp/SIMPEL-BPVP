@@ -44,6 +44,28 @@ export async function GET(
           publishedAt: true,
         },
       },
+      instrukturs: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              nama: true,
+              nip: true,
+              jabatan: true,
+              unitKerja: true,
+            },
+          },
+          outsourcing: {
+            select: {
+              id: true,
+              namaLengkap: true,
+              nik: true,
+              asalInstansi: true,
+            },
+          },
+        },
+        orderBy: [{ peran: "asc" }, { createdAt: "asc" }],
+      },
     },
     orderBy: { createdAt: "asc" },
   });

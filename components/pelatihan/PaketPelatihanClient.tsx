@@ -254,7 +254,7 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
               setEditingRow(null);
               setFormOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-800 px-4 py-2.5 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-800 px-4 py-2 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer shrink-0"
           >
             <IconPlusFill className="h-4 w-4" />
             <span>Tambah Paket Pelatihan</span>
@@ -527,7 +527,11 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
 
       {/* Modal Konfirmasi Soft Delete */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-[2px]"
+        >
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-rose-50/50 dark:bg-rose-950/30">
               <div className="flex items-center gap-2.5 text-rose-600 dark:text-rose-400">
@@ -536,8 +540,9 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
               </div>
               <button
                 type="button"
+                aria-label="Tutup modal"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg p-1 text-black/50 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="rounded-lg p-1 text-black/50 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <IconCloseFill className="h-4 w-4" />
               </button>
