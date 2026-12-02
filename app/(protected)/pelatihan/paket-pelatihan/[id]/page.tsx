@@ -41,6 +41,7 @@ export default async function PaketPelatihanDetailPage(props: {
     jenisList,
     simpegUsers,
     outsourcingInstrukturs,
+    lokasiPelatihanList,
   ] = await Promise.all([
     prisma.paketPelatihan.findUnique({
       where: { id },
@@ -51,7 +52,7 @@ export default async function PaketPelatihanDetailPage(props: {
       },
     }),
     prisma.paketPelatihanProgram.findMany({
-      where: { paketPelatihanId: id },
+      where: { paketPelatihanId: id, deletedAt: null },
       include: {
         program: {
           select: {
@@ -87,6 +88,12 @@ export default async function PaketPelatihanDetailPage(props: {
             },
           },
           orderBy: [{ peran: "asc" }, { createdAt: "asc" }],
+        },
+        lokasiPelatihan: {
+          select: {
+            id: true,
+            namaLokasi: true,
+          },
         },
       },
       orderBy: { createdAt: "asc" },
@@ -130,6 +137,15 @@ export default async function PaketPelatihanDetailPage(props: {
         asalInstansi: true,
       },
       orderBy: { namaLengkap: "asc" },
+    }),
+    prisma.lokasiPelatihan.findMany({
+      where: { deletedAt: null },
+      select: {
+        id: true,
+        namaLokasi: true,
+        kabupatenNama: true,
+      },
+      orderBy: { namaLokasi: "asc" },
     }),
   ]);
 
@@ -176,6 +192,9 @@ export default async function PaketPelatihanDetailPage(props: {
     id: lp.id,
     paketPelatihanId: lp.paketPelatihanId,
     programId: lp.programId,
+    kelas: lp.kelas ?? 1,
+    lokasiPelatihanId: lp.lokasiPelatihanId ?? null,
+    lokasiPelatihan: lp.lokasiPelatihan ?? null,
     tglMulaiPelatihan: lp.tglMulaiPelatihan?.toISOString() ?? null,
     sabtuMasuk: lp.sabtuMasuk ?? null,
     customMasukDates: lp.customMasukDates ?? [],
@@ -217,6 +236,12 @@ export default async function PaketPelatihanDetailPage(props: {
     }`,
   }));
 
+  const lokasiOptions = lokasiPelatihanList.map((lok) => ({
+    value: lok.id,
+    label: lok.namaLokasi,
+    subLabel: lok.kabupatenNama,
+  }));
+
   return (
     <PaketPelatihanDetailClient
       userRole={session.user.role}
@@ -229,6 +254,7 @@ export default async function PaketPelatihanDetailPage(props: {
       }))}
       simpegUserOptions={simpegUserOptions}
       outsourcingOptions={outsourcingOptions}
+      lokasiOptions={lokasiOptions}
       initialHolidays={initialHolidays}
       initialHolidayError={initialHolidayError}
     />

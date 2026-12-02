@@ -7,6 +7,7 @@ import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/components/providers/ToastProvider";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
+import { toRoman } from "@/lib/training-schedule";
 import {
   IconCloseFill,
   IconEyeFill,
@@ -43,6 +44,7 @@ function formatDate(iso?: string | null): string {
 
 export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
   const canEdit = userRole !== "USER";
+  const isSuperAdmin = userRole === "SUPER_ADMIN";
   const { showToast } = useToast();
 
   const currentYear = new Date().getFullYear();
@@ -314,20 +316,22 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
           </div>
 
           {/* Filter Status */}
-          <div className="lg:col-span-2">
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val);
-                setPage(1);
-              }}
-              options={statusOptions}
-              placeholder="Status Data"
-              searchable={false}
-              clearable={false}
-              showResetOption={false}
-            />
-          </div>
+          {isSuperAdmin && (
+            <div className="lg:col-span-2">
+              <SearchableSelect
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val);
+                  setPage(1);
+                }}
+                options={statusOptions}
+                placeholder="Status Data"
+                searchable={false}
+                clearable={false}
+                showResetOption={false}
+              />
+            </div>
+          )}
 
           {/* Tombol Refresh */}
           <div className="lg:col-span-1 flex justify-end">
@@ -413,7 +417,7 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
                       {/* Batch */}
                       <td className="px-4 py-3 text-center">
                         <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 px-2.5 py-0.5 font-medium text-xs">
-                          Batch {r.batch}
+                          Batch {toRoman(r.batch)}
                         </span>
                       </td>
 
@@ -437,12 +441,12 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
                       {/* Sabtu Masuk */}
                       <td className="px-4 py-3 text-center">
                         {r.sabtuMasuk ? (
-                          <span className="inline-flex items-center rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 px-2.5 py-0.5 font-medium text-xs">
-                            Ya
+                          <span className="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300">
+                            Masuk
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-md bg-slate-100 dark:bg-slate-800 text-black/60 dark:text-slate-400 px-2.5 py-0.5 font-normal text-xs">
-                            Tidak
+                          <span className="inline-flex items-center rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            Libur
                           </span>
                         )}
                       </td>
@@ -466,7 +470,7 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
                           </Link>
 
                           {isDeleted ? (
-                            canEdit && (
+                            isSuperAdmin && (
                               <button
                                 type="button"
                                 onClick={() => void handleRestore(r)}
@@ -557,7 +561,7 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
                   {deleteTarget.jenisPelatihan?.jenisPelatihan || "-"}
                 </p>
                 <p className="text-xs text-black/60 dark:text-slate-400 mt-1">
-                  Batch {deleteTarget.batch} &bull; Tahun {deleteTarget.tahun}
+                  Batch {toRoman(deleteTarget.batch)} &bull; Tahun {deleteTarget.tahun}
                 </p>
               </div>
               <p className="text-[11.5px] text-black/60 dark:text-slate-400">

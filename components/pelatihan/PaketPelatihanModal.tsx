@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/components/providers/ToastProvider";
 import { safeParseJson, toUserFriendlyMessage } from "@/lib/error-messages";
+import { toRoman } from "@/lib/training-schedule";
 import {
   IconCloseFill,
   IconCheckCircleFill,
@@ -477,7 +478,7 @@ export function PaketPelatihanModal({
                       </label>
                       <input
                         type="text"
-                        value={jenisPelatihanId || isEdit ? batch : "-"}
+                        value={jenisPelatihanId || isEdit ? toRoman(batch) : "-"}
                         readOnly
                         disabled
                         className="w-full rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-3.5 py-2.5 text-sm font-semibold text-black/70 dark:text-slate-300 cursor-not-allowed select-none"

@@ -106,6 +106,16 @@ export async function PATCH(
 
     // 0. Pulihkan program hasil soft delete
     if (body.action === "restore") {
+      if (session.user.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          {
+            message:
+              "Hanya Super Admin yang dapat memulihkan Program Pelatihan yang telah dihapus.",
+          },
+          { status: 403 }
+        );
+      }
+
       const restored = await prisma.proglatProgram.update({
         where: { id },
         data: { deletedAt: null },

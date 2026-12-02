@@ -36,8 +36,9 @@ export async function GET(req: NextRequest) {
   );
 
   const where: Prisma.ProglatProgramWhereInput = {};
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
 
-  if (statusFilter === "aktif") {
+  if (!isSuperAdmin || statusFilter === "aktif") {
     where.deletedAt = null;
   } else if (statusFilter === "terhapus") {
     where.deletedAt = { not: null };

@@ -30,6 +30,7 @@ export function InstrukturOutsourcingClient({
   userRole,
 }: InstrukturOutsourcingClientProps) {
   const canEdit = userRole !== "USER";
+  const isSuperAdmin = userRole === "SUPER_ADMIN";
   const { showToast } = useToast();
 
   const [rows, setRows] = useState<InstrukturOutsourcingRecord[]>([]);
@@ -225,24 +226,26 @@ export function InstrukturOutsourcingClient({
             />
           </div>
 
-          <div className="lg:col-span-3">
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val || "aktif");
-                setPage(1);
-              }}
-              placeholder="Status Data"
-              searchable={false}
-              clearable={false}
-              showResetOption={false}
-              options={[
-                { value: "aktif", label: "Data Aktif" },
-                { value: "terhapus", label: "Data Terhapus" },
-                { value: "semua", label: "Semua Data" },
-              ]}
-            />
-          </div>
+          {isSuperAdmin && (
+            <div className="lg:col-span-3">
+              <SearchableSelect
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val || "aktif");
+                  setPage(1);
+                }}
+                placeholder="Status Data"
+                searchable={false}
+                clearable={false}
+                showResetOption={false}
+                options={[
+                  { value: "aktif", label: "Data Aktif" },
+                  { value: "terhapus", label: "Data Terhapus" },
+                  { value: "semua", label: "Semua Data" },
+                ]}
+              />
+            </div>
+          )}
 
           <div className="lg:col-span-1 flex justify-end">
             <button
@@ -414,7 +417,7 @@ export function InstrukturOutsourcingClient({
                           </button>
 
                           {isDeleted ? (
-                            canEdit && (
+                            isSuperAdmin && (
                               <button
                                 type="button"
                                 onClick={() => void handleRestore(r)}

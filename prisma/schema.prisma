@@ -275,19 +275,25 @@ model PaketPelatihanProgram {
   paketPelatihanId  String         @map("paket_pelatihan_id")
   paketPelatihan    PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
   programId         String         @map("program_id")
-  program           ProglatProgram @relation(fields: [programId], references: [id], onDelete: Restrict)
+  program           ProglatProgram   @relation(fields: [programId], references: [id], onDelete: Restrict)
+  kelas             Int              @default(1)
+  lokasiPelatihanId String?          @map("lokasi_pelatihan_id")
+  lokasiPelatihan   LokasiPelatihan? @relation(fields: [lokasiPelatihanId], references: [id], onDelete: Restrict)
   tglMulaiPelatihan DateTime?                         @map("tgl_mulai_pelatihan")
   sabtuMasuk        Boolean?                          @map("sabtu_masuk")
   customMasukDates  String[]                          @default([]) @map("custom_masuk_dates")
   customLiburDates  String[]                          @default([]) @map("custom_libur_dates")
   customOnlineDates String[]                          @default([]) @map("custom_online_dates")
   customOfflineDates String[]                         @default([]) @map("custom_offline_dates")
+  deletedAt         DateTime?                         @map("deleted_at")
   createdAt         DateTime                          @default(now()) @map("created_at")
   instrukturs       PaketPelatihanProgramInstruktur[]
 
-  @@unique([paketPelatihanId, programId])
   @@index([paketPelatihanId])
   @@index([programId])
+  @@index([paketPelatihanId, programId])
+  @@index([lokasiPelatihanId])
+  @@index([deletedAt])
   @@map("paket_pelatihan_programs")
 }
 
@@ -357,4 +363,24 @@ model InstrukturOutsourcing {
   @@index([nik])
   @@index([deletedAt])
   @@map("instruktur_outsourcing")
+}
+
+model LokasiPelatihan {
+  id            String                  @id @default(cuid())
+  namaLokasi    String                  @map("nama_lokasi")
+  provinsiId    String                  @map("provinsi_id")
+  provinsiNama  String                  @map("provinsi_nama")
+  kabupatenId   String                  @map("kabupaten_id")
+  kabupatenNama String                  @map("kabupaten_nama")
+  alamatLengkap String?                 @db.Text @map("alamat_lengkap")
+  latitude      Float?
+  longitude     Float?
+  deletedAt     DateTime?               @map("deleted_at")
+  createdAt     DateTime                @default(now()) @map("created_at")
+  updatedAt     DateTime                @updatedAt @map("updated_at")
+  paketPrograms PaketPelatihanProgram[]
+
+  @@index([namaLokasi])
+  @@index([deletedAt])
+  @@map("lokasi_pelatihan")
 }

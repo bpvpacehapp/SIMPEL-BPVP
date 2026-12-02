@@ -25,6 +25,7 @@ import {
   IconAcademicCapFill,
   IconBriefcaseFill,
   IconUserCircleFill,
+  IconMapPinFill,
   IconCogFill,
 } from "@/components/icons/FilledIcons";
 
@@ -77,11 +78,17 @@ export function ProtectedShell({
   const canInstrukturOutsourcing = allowedMenus.includes(
     "pelatihan.instruktur_outsourcing"
   );
+  const canLokasiPelatihan = allowedMenus.includes(
+    "pelatihan.lokasi_pelatihan"
+  );
   const canUsers = allowedMenus.includes("administrasi.users");
   const canLogs = allowedMenus.includes("administrasi.logs");
   const hasAnyAdministrasi = canSkkni || canJenisUnit || canProglat;
   const hasAnyPelatihan =
-    canJenisPelatihan || canPaketPelatihan || canInstrukturOutsourcing;
+    canJenisPelatihan ||
+    canPaketPelatihan ||
+    canInstrukturOutsourcing ||
+    canLokasiPelatihan;
   const hasAnyPengaturan = canUsers || canLogs;
   const roleLabel = ROLE_LABEL[user.role] || "Pengguna";
 
@@ -128,6 +135,9 @@ export function ProtectedShell({
   const isInstrukturOutsourcingActive = pathname.startsWith(
     "/pelatihan/instruktur-outsourcing"
   );
+  const isLokasiPelatihanActive = pathname.startsWith(
+    "/pelatihan/lokasi-pelatihan"
+  );
   const isUsersActive = pathname.startsWith("/admin/users");
   const isLogsActive = pathname.startsWith("/admin/logs");
   const isAdministrasiActive =
@@ -135,7 +145,8 @@ export function ProtectedShell({
   const isPelatihanActive =
     isJenisPelatihanActive ||
     isPaketPelatihanActive ||
-    isInstrukturOutsourcingActive;
+    isInstrukturOutsourcingActive ||
+    isLokasiPelatihanActive;
   const isPengaturanActive = isUsersActive || isLogsActive;
 
   return (
@@ -370,6 +381,19 @@ export function ProtectedShell({
                       <IconUserCircleFill className="h-4 w-4" />
                     </Link>
                   )}
+                  {canLokasiPelatihan && (
+                    <Link
+                      href="/pelatihan/lokasi-pelatihan"
+                      title="Pelatihan — Lokasi Pelatihan"
+                      className={`flex items-center justify-center rounded-xl py-2 transition-colors ${
+                        isLokasiPelatihanActive
+                          ? "bg-blue-600 text-white"
+                          : "text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <IconMapPinFill className="h-4 w-4" />
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <>
@@ -434,6 +458,19 @@ export function ProtectedShell({
                         >
                           <IconUserCircleFill className="h-4 w-4 shrink-0" />
                           <span className="truncate">Instruktur Outsourcing</span>
+                        </Link>
+                      )}
+                      {canLokasiPelatihan && (
+                        <Link
+                          href="/pelatihan/lokasi-pelatihan"
+                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors ${
+                            isLokasiPelatihanActive
+                              ? "bg-blue-600 text-white"
+                              : "text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <IconMapPinFill className="h-4 w-4 shrink-0" />
+                          <span className="truncate">Lokasi Pelatihan</span>
                         </Link>
                       )}
                     </div>
@@ -716,6 +753,19 @@ export function ProtectedShell({
               >
                 <IconUserCircleFill className="h-3.5 w-3.5" />
                 Instruktur Outsourcing
+              </Link>
+            )}
+            {canLokasiPelatihan && (
+              <Link
+                href="/pelatihan/lokasi-pelatihan"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
+                  isLokasiPelatihanActive
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-black dark:text-slate-200"
+                }`}
+              >
+                <IconMapPinFill className="h-3.5 w-3.5" />
+                Lokasi Pelatihan
               </Link>
             )}
             {canUsers && (

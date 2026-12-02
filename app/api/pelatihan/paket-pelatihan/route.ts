@@ -36,8 +36,9 @@ export async function GET(req: NextRequest) {
   );
 
   const where: Prisma.PaketPelatihanWhereInput = {};
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
 
-  if (status === "aktif") {
+  if (!isSuperAdmin || status === "aktif") {
     where.deletedAt = null;
   } else if (status === "terhapus") {
     where.deletedAt = { not: null };
@@ -74,7 +75,9 @@ export async function GET(req: NextRequest) {
         },
         _count: {
           select: {
-            programs: true,
+            programs: {
+              where: { deletedAt: null },
+            },
           },
         },
       },
@@ -244,7 +247,9 @@ export async function POST(req: NextRequest) {
         },
         _count: {
           select: {
-            programs: true,
+            programs: {
+              where: { deletedAt: null },
+            },
           },
         },
       },

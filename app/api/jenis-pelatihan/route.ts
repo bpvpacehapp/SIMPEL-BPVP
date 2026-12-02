@@ -34,8 +34,9 @@ export async function GET(req: NextRequest) {
   );
 
   const where: Prisma.JenisPelatihanWhereInput = {};
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
 
-  if (status === "aktif") {
+  if (!isSuperAdmin || status === "aktif") {
     where.deletedAt = null;
   } else if (status === "terhapus") {
     where.deletedAt = { not: null };

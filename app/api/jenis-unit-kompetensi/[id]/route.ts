@@ -50,6 +50,16 @@ export async function PATCH(
 
     // Pulihkan data hasil soft delete
     if (body.action === "restore") {
+      if (session.user.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          {
+            message:
+              "Hanya Super Admin yang dapat memulihkan data Jenis Unit Kompetensi yang telah dihapus.",
+          },
+          { status: 403 }
+        );
+      }
+
       const duplicate = await prisma.jenisUnitKompetensi.findFirst({
         where: {
           id: { not: id },

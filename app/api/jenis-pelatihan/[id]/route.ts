@@ -43,6 +43,16 @@ export async function PATCH(
     const ipAddress = extractClientIp(req.headers);
 
     if (body.action === "restore") {
+      if (session.user.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          {
+            message:
+              "Hanya Super Admin yang dapat memulihkan data Jenis Pelatihan yang telah dihapus.",
+          },
+          { status: 403 }
+        );
+      }
+
       const duplicate = await prisma.jenisPelatihan.findFirst({
         where: {
           id: { not: id },

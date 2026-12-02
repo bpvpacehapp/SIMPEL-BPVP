@@ -56,8 +56,10 @@ export async function PATCH(
 
   try {
     const body = (await req.json()) as {
+      action?: "restore";
       tglMulaiPelatihan?: string | null;
       sabtuMasuk?: boolean | null;
+      lokasiPelatihanId?: string | null;
       customMasukDates?: string[];
       customLiburDates?: string[];
       customOnlineDates?: string[];
@@ -68,6 +70,75 @@ export async function PATCH(
         peran: "UTAMA" | "PENGGANTI";
       }>;
     };
+
+    if (body.action === "restore") {
+      if (session.user.role !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          {
+            message:
+              "Hanya Super Admin yang dapat memulihkan program paket pelatihan yang telah dihapus.",
+          },
+          { status: 403 }
+        );
+      }
+
+      if (!existing.deletedAt) {
+        return NextResponse.json(
+          { message: "Program paket pelatihan ini masih aktif." },
+          { status: 400 }
+        );
+      }
+
+      const restored = await prisma.paketPelatihanProgram.update({
+        where: { id: linkId },
+        data: { deletedAt: null },
+        include: {
+          program: { select: { title: true, version: true } },
+        },
+      });
+
+      await catatLogAktivitas({
+        userId: session.user.id,
+        userName: session.user.nama,
+        aksi: "RESTORE_PROGRAM_PAKET_PELATIHAN",
+        modul: "PELATIHAN_PAKET",
+        detail: `Memulihkan program "${restored.program.title}" (v${restored.program.version}) pada paket "${existing.paketPelatihan.jenisPelatihan.jenisPelatihan} - Batch ${existing.paketPelatihan.batch} (${existing.paketPelatihan.tahun})".`,
+        dataSebelum: { id: existing.id, deletedAt: existing.deletedAt },
+        dataSesudah: { id: restored.id, deletedAt: null },
+        ipAddress: extractClientIp(req.headers),
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: restored,
+        message: `Program "${restored.program.title}" berhasil dipulihkan ke batch.`,
+      });
+    }
+
+    if (existing.deletedAt) {
+      return NextResponse.json(
+        {
+          message:
+            "Program yang sudah dihapus tidak dapat diubah sebelum dipulihkan oleh Super Admin.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const hasLokasiPayload = body.lokasiPelatihanId !== undefined;
+    const lokasiPelatihanId = body.lokasiPelatihanId?.trim() || null;
+    if (hasLokasiPayload && lokasiPelatihanId) {
+      const lokasiExists = await prisma.lokasiPelatihan.findFirst({
+        where: { id: lokasiPelatihanId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!lokasiExists) {
+        return NextResponse.json(
+          { message: "Lokasi pelatihan tidak ditemukan atau sudah dihapus." },
+          { status: 400 }
+        );
+      }
+    }
 
     let parsedDate: Date | null = null;
     if (body.tglMulaiPelatihan && body.tglMulaiPelatihan.trim() !== "") {
@@ -145,6 +216,7 @@ export async function PATCH(
         data: {
           tglMulaiPelatihan: parsedDate,
           sabtuMasuk: parsedSabtuMasuk,
+          ...(hasLokasiPayload ? { lokasiPelatihanId } : {}),
           customMasukDates,
           customLiburDates,
           customOnlineDates,
@@ -183,6 +255,12 @@ export async function PATCH(
               type: true,
               vocationalName: true,
               publishedAt: true,
+            },
+          },
+          lokasiPelatihan: {
+            select: {
+              id: true,
+              namaLokasi: true,
             },
           },
           instrukturs: {
@@ -274,15 +352,16 @@ export async function DELETE(
     },
   });
 
-  if (!existing) {
+  if (!existing || existing.deletedAt) {
     return NextResponse.json(
-      { message: "Data program pada batch tidak ditemukan." },
+      { message: "Data program pada batch tidak ditemukan atau sudah dihapus." },
       { status: 404 }
     );
   }
 
-  await prisma.paketPelatihanProgram.delete({
+  const deleted = await prisma.paketPelatihanProgram.update({
     where: { id: linkId },
+    data: { deletedAt: new Date() },
   });
 
   await catatLogAktivitas({
@@ -290,8 +369,9 @@ export async function DELETE(
     userName: session.user.nama,
     aksi: "HAPUS_PROGRAM_PAKET_PELATIHAN",
     modul: "PELATIHAN_PAKET",
-    detail: `Menghapus program "${existing.program.title}" (v${existing.program.version}) dari paket "${existing.paketPelatihan.jenisPelatihan.jenisPelatihan} - Batch ${existing.paketPelatihan.batch} (${existing.paketPelatihan.tahun})".`,
+    detail: `Menghapus (soft delete) program "${existing.program.title}" (v${existing.program.version}) dari paket "${existing.paketPelatihan.jenisPelatihan.jenisPelatihan} - Batch ${existing.paketPelatihan.batch} (${existing.paketPelatihan.tahun})".`,
     dataSebelum: existing,
+    dataSesudah: { id: deleted.id, deletedAt: deleted.deletedAt },
     ipAddress: extractClientIp(req.headers),
   });
 

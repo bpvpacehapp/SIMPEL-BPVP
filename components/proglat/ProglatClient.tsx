@@ -62,6 +62,7 @@ const PAGE_SIZE = 15;
 
 export function ProglatClient({ userRole }: ProglatClientProps) {
   const canEdit = userRole !== "USER";
+  const isSuperAdmin = userRole === "SUPER_ADMIN";
   const { showToast } = useToast();
 
   const [programs, setPrograms] = useState<ProglatRecord[]>([]);
@@ -427,23 +428,25 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
             />
           </div>
 
-          <div className="md:col-span-2">
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val || "aktif");
-                setPage(1);
-              }}
-              placeholder="Status Data"
-              searchable={false}
-              clearable={false}
-              options={[
-                { value: "aktif", label: "Aktif" },
-                { value: "terhapus", label: "Terhapus" },
-                { value: "semua", label: "Semua Data" },
-              ]}
-            />
-          </div>
+          {isSuperAdmin && (
+            <div className="md:col-span-2">
+              <SearchableSelect
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val || "aktif");
+                  setPage(1);
+                }}
+                placeholder="Status Data"
+                searchable={false}
+                clearable={false}
+                options={[
+                  { value: "aktif", label: "Aktif" },
+                  { value: "terhapus", label: "Terhapus" },
+                  { value: "semua", label: "Semua Data" },
+                ]}
+              />
+            </div>
+          )}
         </div>
 
         {/* Table */}
@@ -562,7 +565,7 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
                       </td>
                       <td className="px-3 py-3 text-center">
                         {isDeleted ? (
-                          canEdit ? (
+                          isSuperAdmin ? (
                             <button
                               type="button"
                               onClick={() => void handleRestoreProgram(prog)}

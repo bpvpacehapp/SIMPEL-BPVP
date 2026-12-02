@@ -84,6 +84,7 @@ function YesNoToggle({
 
 export function JenisUnitClient({ userRole }: JenisUnitClientProps) {
   const canEdit = userRole !== "USER";
+  const isSuperAdmin = userRole === "SUPER_ADMIN";
   const { showToast } = useToast();
 
   const [rows, setRows] = useState<JenisUnitRecord[]>([]);
@@ -368,23 +369,25 @@ export function JenisUnitClient({ userRole }: JenisUnitClientProps) {
             />
           </div>
 
-          <div className="md:col-span-3">
-            <SearchableSelect
-              value={statusFilter}
-              onChange={(val) => {
-                setStatusFilter(val || "aktif");
-                setPage(1);
-              }}
-              placeholder="Status Data"
-              searchable={false}
-              clearable={false}
-              options={[
-                { value: "aktif", label: "Aktif" },
-                { value: "terhapus", label: "Terhapus" },
-                { value: "semua", label: "Semua Data" },
-              ]}
-            />
-          </div>
+          {isSuperAdmin && (
+            <div className="md:col-span-3">
+              <SearchableSelect
+                value={statusFilter}
+                onChange={(val) => {
+                  setStatusFilter(val || "aktif");
+                  setPage(1);
+                }}
+                placeholder="Status Data"
+                searchable={false}
+                clearable={false}
+                options={[
+                  { value: "aktif", label: "Aktif" },
+                  { value: "terhapus", label: "Terhapus" },
+                  { value: "semua", label: "Semua Data" },
+                ]}
+              />
+            </div>
+          )}
         </div>
 
         {/* Table */}
@@ -476,15 +479,17 @@ export function JenisUnitClient({ userRole }: JenisUnitClientProps) {
                       {canEdit && (
                         <td className="px-4 py-3 text-center">
                           {isDeleted ? (
-                            <button
-                              type="button"
-                              disabled={restoringId === row.id}
-                              onClick={() => void handleRestore(row)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
-                            >
-                              <IconRefreshFill className="h-3.5 w-3.5" />
-                              {restoringId === row.id ? "..." : "Pulihkan"}
-                            </button>
+                            isSuperAdmin && (
+                              <button
+                                type="button"
+                                disabled={restoringId === row.id}
+                                onClick={() => void handleRestore(row)}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
+                              >
+                                <IconRefreshFill className="h-3.5 w-3.5" />
+                                {restoringId === row.id ? "..." : "Pulihkan"}
+                              </button>
+                            )
                           ) : (
                             <div className="inline-flex items-center justify-center gap-1.5">
                               <button

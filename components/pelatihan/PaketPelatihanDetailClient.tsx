@@ -13,6 +13,7 @@ import {
   formatDateOnlyId,
   getProgramMetode,
   toDateOnlyString,
+  toRoman,
 } from "@/lib/training-schedule";
 import {
   IconArrowLeftFill,
@@ -67,6 +68,9 @@ export interface LinkedPaketProgram {
   id: string;
   paketPelatihanId: string;
   programId: string;
+  kelas: number;
+  lokasiPelatihanId: string | null;
+  lokasiPelatihan: { id: string; namaLokasi: string } | null;
   tglMulaiPelatihan: string | null;
   sabtuMasuk: boolean | null;
   customMasukDates: string[];
@@ -116,6 +120,7 @@ interface PaketPelatihanDetailClientProps {
   jenisOptions: SelectOption[];
   simpegUserOptions: SelectOption[];
   outsourcingOptions: SelectOption[];
+  lokasiOptions: SelectOption[];
   initialHolidays: HariLiburItem[];
   initialHolidayError?: string | null;
 }
@@ -143,6 +148,7 @@ export function PaketPelatihanDetailClient({
   jenisOptions,
   simpegUserOptions,
   outsourcingOptions,
+  lokasiOptions,
   initialHolidays,
   initialHolidayError = null,
 }: PaketPelatihanDetailClientProps) {
@@ -171,6 +177,7 @@ export function PaketPelatihanDetailClient({
   const [programSabtuMasuk, setProgramSabtuMasuk] = useState<boolean | null>(
     null
   );
+  const [programLokasiId, setProgramLokasiId] = useState("");
   const [customMasukDates, setCustomMasukDates] = useState<string[]>([]);
   const [customLiburDates, setCustomLiburDates] = useState<string[]>([]);
   const [customOnlineDates, setCustomOnlineDates] = useState<string[]>([]);
@@ -188,7 +195,16 @@ export function PaketPelatihanDetailClient({
   // Modal Tambah Program ke Batch
   const [addOpen, setAddOpen] = useState(false);
   const [selectedProgramId, setSelectedProgramId] = useState("");
+  const [selectedLokasiId, setSelectedLokasiId] = useState("");
   const [checkingVersion, setCheckingVersion] = useState(false);
+
+  const lokasiSelectOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "BPVP Banda Aceh (Default)" },
+      ...lokasiOptions,
+    ],
+    [lokasiOptions]
+  );
 
   // Modal Konfirmasi Versi Program
   const [versionPrompt, setVersionPrompt] = useState<VersionCheckPrompt | null>(
@@ -202,19 +218,12 @@ export function PaketPelatihanDetailClient({
   );
   const [deleting, setDeleting] = useState(false);
 
-  const alreadyLinkedIds = useMemo(
-    () => new Set(linkedPrograms.map((lp) => lp.programId)),
-    [linkedPrograms]
-  );
-
   const availableSelectOptions = useMemo<SelectOption[]>(() => {
-    return localProglatOptions
-      .filter((p) => !alreadyLinkedIds.has(p.id))
-      .map((p) => ({
-        value: p.id,
-        label: `${p.code ? `[${p.code}] ` : ""}${p.title} (v${p.version})`,
-      }));
-  }, [localProglatOptions, alreadyLinkedIds]);
+    return localProglatOptions.map((p) => ({
+      value: p.id,
+      label: `${p.code ? `[${p.code}] ` : ""}${p.title} (v${p.version})`,
+    }));
+  }, [localProglatOptions]);
 
   const reloadPrograms = async () => {
     try {
@@ -291,6 +300,7 @@ export function PaketPelatihanDetailClient({
     setProgramSabtuMasuk(
       typeof item.sabtuMasuk === "boolean" ? item.sabtuMasuk : null
     );
+    setProgramLokasiId(item.lokasiPelatihanId || "");
     setCustomMasukDates(item.customMasukDates ?? []);
     setCustomLiburDates(item.customLiburDates ?? []);
     setCustomOnlineDates(item.customOnlineDates ?? []);
@@ -586,6 +596,7 @@ export function PaketPelatihanDetailClient({
           body: JSON.stringify({
             tglMulaiPelatihan: useDefaultStartDate ? null : customStartDate,
             sabtuMasuk: programSabtuMasuk,
+            lokasiPelatihanId: programLokasiId || null,
             customMasukDates,
             customLiburDates,
             customOnlineDates,
@@ -644,6 +655,7 @@ export function PaketPelatihanDetailClient({
           body: JSON.stringify({
             programId: selectedProgramId,
             mode: "check",
+            lokasiPelatihanId: selectedLokasiId || null,
           }),
         }
       );
@@ -668,6 +680,7 @@ export function PaketPelatihanDetailClient({
       });
       setAddOpen(false);
       setSelectedProgramId("");
+      setSelectedLokasiId("");
       await reloadPrograms();
     } catch (error) {
       showToast({
@@ -699,6 +712,7 @@ export function PaketPelatihanDetailClient({
             mode: choice,
             latestProgramId: versionPrompt.latestProgram.id,
             latestSource: versionPrompt.latestSource,
+            lokasiPelatihanId: selectedLokasiId || null,
           }),
         }
       );
@@ -716,6 +730,7 @@ export function PaketPelatihanDetailClient({
       setVersionPrompt(null);
       setAddOpen(false);
       setSelectedProgramId("");
+      setSelectedLokasiId("");
       await reloadPrograms();
     } catch (error) {
       showToast({
@@ -785,7 +800,7 @@ export function PaketPelatihanDetailClient({
           <p className="text-sm text-black/70 dark:text-slate-300">
             {paket.jenisPelatihan?.jenisPelatihan} &bull;{" "}
             <span className="font-semibold text-blue-800 dark:text-blue-400">
-              Batch {paket.batch}
+              Batch {toRoman(paket.batch)}
             </span>{" "}
             &bull; Tahun {paket.tahun}
           </p>
@@ -929,8 +944,9 @@ export function PaketPelatihanDetailClient({
               Daftar Program Pelatihan ({linkedPrograms.length})
             </h2>
             <p className="text-xs text-black/60 dark:text-slate-400 mt-0.5">
-              Program pelatihan lokal yang terdaftar pada Batch {paket.batch} Tahun{" "}
-              {paket.tahun}. Tanggal selesai dihitung otomatis dari total JP &divide;{" "}
+              Program pelatihan lokal yang terdaftar pada Batch{" "}
+              {toRoman(paket.batch)} Tahun {paket.tahun}. Tanggal selesai dihitung
+              otomatis dari total JP &divide;{" "}
               {paket.jamPelatihanPerHari} JP/hari (tidak termasuk{" "}
               {paket.sabtuMasuk ? "Minggu" : "Sabtu & Minggu"} dan hari libur nasional/cuti bersama).
             </p>
@@ -971,6 +987,9 @@ export function PaketPelatihanDetailClient({
                 <th className="border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
                   Judul Program
                 </th>
+                <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
+                  Lokasi
+                </th>
                 <th className="w-20 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   Versi
                 </th>
@@ -983,6 +1002,9 @@ export function PaketPelatihanDetailClient({
                 <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   Tanggal Selesai
                 </th>
+                <th className="w-28 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
+                  Sabtu Masuk
+                </th>
                 <th className="w-44 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   Aksi
                 </th>
@@ -992,7 +1014,7 @@ export function PaketPelatihanDetailClient({
               {linkedPrograms.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={10}
                     className="px-4 py-12 text-center text-black/60 dark:text-slate-400"
                   >
                     Belum ada program pelatihan yang ditambahkan ke batch ini.
@@ -1024,28 +1046,17 @@ export function PaketPelatihanDetailClient({
                         {item.program.code || "-"}
                       </td>
                       <td className="px-4 py-3 text-left font-normal text-black dark:text-slate-100">
-                        <div>{item.program.title}</div>
+                        <div className="font-medium">
+                          {item.program.title} {toRoman(item.kelas ?? 1)}
+                        </div>
                         {item.program.vocationalName && (
                           <div className="text-[11.5px] text-black/60 dark:text-slate-400 mt-0.5">
                             Kejuruan: {item.program.vocationalName}
                           </div>
                         )}
-                        {item.instrukturs && item.instrukturs.length > 0 && (
-                          <div className="text-[11.5px] text-blue-800 dark:text-blue-300 mt-0.5">
-                            Instruktur:{" "}
-                            {item.instrukturs
-                              .map((inst) => {
-                                const name =
-                                  inst.source === "OUTSOURCING"
-                                    ? inst.outsourcing?.namaLengkap
-                                    : inst.user?.nama;
-                                return `${name || "-"} (${
-                                  inst.peran === "UTAMA" ? "Utama" : "Pengganti"
-                                })`;
-                              })
-                              .join(", ")}
-                          </div>
-                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center font-normal text-black dark:text-slate-200">
+                        {item.lokasiPelatihan?.namaLokasi || "BPVP Banda Aceh"}
                       </td>
                       <td className="px-3 py-3 text-center">
                         <span className="inline-block rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
@@ -1077,6 +1088,17 @@ export function PaketPelatihanDetailClient({
                         ) : (
                           <span className="text-black/50 dark:text-slate-500">
                             -
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-center">
+                        {(item.sabtuMasuk ?? paket.sabtuMasuk) ? (
+                          <span className="inline-flex items-center rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300">
+                            Masuk
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            Libur
                           </span>
                         )}
                       </td>
@@ -1123,7 +1145,7 @@ export function PaketPelatihanDetailClient({
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-bold text-black dark:text-white">
-                  Tambah Program ke Batch {paket.batch}
+                  Tambah Program ke Batch {toRoman(paket.batch)}
                 </h3>
                 <p className="text-xs text-black/65 dark:text-slate-400">
                   Pilih program pelatihan yang tersimpan di menu Program Pelatihan.
@@ -1156,6 +1178,26 @@ export function PaketPelatihanDetailClient({
                   clearable
                   showResetOption={false}
                 />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-[13.5px] font-semibold text-black dark:text-white">
+                  Lokasi Pelatihan
+                </label>
+                <SearchableSelect
+                  value={selectedLokasiId}
+                  onChange={setSelectedLokasiId}
+                  options={lokasiSelectOptions}
+                  placeholder="BPVP Banda Aceh (Default)"
+                  searchPlaceholder="Cari lokasi pelatihan..."
+                  emptyText="Tidak ada lokasi terdaftar."
+                  searchable
+                  clearable={false}
+                  showResetOption={false}
+                />
+                <p className="mt-1 text-[11px] text-black/60 dark:text-slate-400">
+                  Default menggunakan BPVP Banda Aceh jika tidak dipilih lokasi lain.
+                </p>
               </div>
 
               {checkingVersion && (
@@ -1306,8 +1348,11 @@ export function PaketPelatihanDetailClient({
             <div className="p-6 space-y-2 text-[13.5px] text-black dark:text-slate-200">
               <p>
                 Apakah Anda yakin ingin menghapus program{" "}
-                <strong>{deleteTarget.program.title}</strong> (v
-                {deleteTarget.program.version}) dari Batch {paket.batch}?
+                <strong>
+                  {deleteTarget.program.title} {toRoman(deleteTarget.kelas ?? 1)}
+                </strong>{" "}
+                (v{deleteTarget.program.version}) dari Batch{" "}
+                {toRoman(paket.batch)}?
               </p>
             </div>
             <div className="shrink-0 flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-950/60">
@@ -1348,7 +1393,9 @@ export function PaketPelatihanDetailClient({
                 </h3>
                 <p className="text-sm text-black/65 dark:text-slate-400 mt-0.5">
                   {detailTarget.program.code ? `[${detailTarget.program.code}] ` : ""}
-                  {detailTarget.program.title} (v{detailTarget.program.version})
+                  {detailTarget.program.title}{" "}
+                  {toRoman(detailTarget.kelas ?? 1)} (v
+                  {detailTarget.program.version})
                 </p>
               </div>
               <button
@@ -1518,6 +1565,30 @@ export function PaketPelatihanDetailClient({
                           <span>Libur</span>
                         </label>
                       </div>
+                    </div>
+
+                    {/* Lokasi Pelatihan Per Program */}
+                    <div className="border-t border-slate-200 pt-3 space-y-1.5 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-black dark:text-white">
+                          Lokasi Pelatihan
+                        </span>
+                        <span className="text-[11px] text-black/60 dark:text-slate-400">
+                          Default: BPVP Banda Aceh
+                        </span>
+                      </div>
+                      <SearchableSelect
+                        value={programLokasiId}
+                        onChange={setProgramLokasiId}
+                        options={lokasiSelectOptions}
+                        placeholder="BPVP Banda Aceh (Default)"
+                        searchPlaceholder="Cari lokasi pelatihan..."
+                        emptyText="Tidak ada lokasi terdaftar."
+                        disabled={!canEdit || Boolean(paket.deletedAt)}
+                        searchable
+                        clearable={false}
+                        showResetOption={false}
+                      />
                     </div>
                   </div>
 

@@ -7,7 +7,7 @@ import { catatLogAktivitas, extractClientIp } from "@/lib/audit";
 import { searchProglatProgramsAjax } from "@/lib/proglat";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
@@ -28,8 +28,18 @@ export async function GET(
   }
 
   const { id } = await context.params;
+  const status = req.nextUrl.searchParams.get("status")?.trim() || "aktif";
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+
+  const deletedAtFilter =
+    !isSuperAdmin || status === "aktif"
+      ? { deletedAt: null }
+      : status === "terhapus"
+        ? { deletedAt: { not: null } }
+        : {};
+
   const rows = await prisma.paketPelatihanProgram.findMany({
-    where: { paketPelatihanId: id },
+    where: { paketPelatihanId: id, ...deletedAtFilter },
     include: {
       program: {
         select: {
@@ -65,6 +75,12 @@ export async function GET(
           },
         },
         orderBy: [{ peran: "asc" }, { createdAt: "asc" }],
+      },
+      lokasiPelatihan: {
+        select: {
+          id: true,
+          namaLokasi: true,
+        },
       },
     },
     orderBy: { createdAt: "asc" },
@@ -115,9 +131,24 @@ export async function POST(
       mode?: "check" | "use_existing" | "use_latest";
       latestProgramId?: string;
       latestSource?: "local" | "api";
+      lokasiPelatihanId?: string | null;
     };
 
     const programId = body.programId?.trim() || "";
+    const lokasiPelatihanId = body.lokasiPelatihanId?.trim() || null;
+
+    if (lokasiPelatihanId) {
+      const lokasiExists = await prisma.lokasiPelatihan.findFirst({
+        where: { id: lokasiPelatihanId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!lokasiExists) {
+        return NextResponse.json(
+          { message: "Lokasi pelatihan tidak ditemukan atau sudah dihapus." },
+          { status: 400 }
+        );
+      }
+    }
     const mode = body.mode || "check";
 
     if (!programId) {
@@ -349,26 +380,27 @@ export async function POST(
       }
     }
 
-    // Cek duplikasi pada batch ini
-    const duplicate = await prisma.paketPelatihanProgram.findUnique({
+    // Hitung index/kelas otomatis berdasarkan program + jenis pelatihan + tahun
+    const maxKelasAgg = await prisma.paketPelatihanProgram.aggregate({
+      _max: { kelas: true },
       where: {
-        paketPelatihanId_programId: {
-          paketPelatihanId: id,
-          programId: targetProgramId,
+        programId: targetProgramId,
+        deletedAt: null,
+        paketPelatihan: {
+          jenisPelatihanId: paket.jenisPelatihanId,
+          tahun: paket.tahun,
+          deletedAt: null,
         },
       },
     });
-    if (duplicate) {
-      return NextResponse.json(
-        { message: "Program pelatihan tersebut sudah ada di dalam batch ini." },
-        { status: 409 }
-      );
-    }
+    const nextKelas = (maxKelasAgg._max.kelas ?? 0) + 1;
 
     const created = await prisma.paketPelatihanProgram.create({
       data: {
         paketPelatihanId: id,
         programId: targetProgramId,
+        kelas: nextKelas,
+        lokasiPelatihanId,
       },
       include: {
         program: {
@@ -382,6 +414,12 @@ export async function POST(
             type: true,
             vocationalName: true,
             publishedAt: true,
+          },
+        },
+        lokasiPelatihan: {
+          select: {
+            id: true,
+            namaLokasi: true,
           },
         },
       },
