@@ -142,6 +142,8 @@ export async function POST(req: NextRequest) {
       tglMulaiPelatihan,
       jamPelatihanPerHari = 8,
       sabtuMasuk = false,
+      membutuhkanAssesment = false,
+      assesmentWajib = false,
     } = body;
 
     if (!jenisPelatihanId) {
@@ -237,6 +239,8 @@ export async function POST(req: NextRequest) {
         tglMulaiPelatihan: new Date(tglMulaiPelatihan),
         jamPelatihanPerHari: parsedJam,
         sabtuMasuk: Boolean(sabtuMasuk),
+        membutuhkanAssesment: Boolean(membutuhkanAssesment),
+        assesmentWajib: Boolean(membutuhkanAssesment) && Boolean(assesmentWajib),
       },
       include: {
         jenisPelatihan: {

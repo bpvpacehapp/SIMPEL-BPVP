@@ -258,10 +258,15 @@ model PaketPelatihan {
   // 7. Sabtu Masuk?
   sabtuMasuk           Boolean        @default(false) @map("sabtu_masuk")
 
+  // 8. Membutuhkan Assesment & Wajib/Tidak Wajib
+  membutuhkanAssesment Boolean        @default(false) @map("membutuhkan_assesment")
+  assesmentWajib       Boolean        @default(false) @map("assesment_wajib")
+
   deletedAt            DateTime?               @map("deleted_at")
   createdAt            DateTime                @default(now()) @map("created_at")
   updatedAt            DateTime                @updatedAt @map("updated_at")
   programs             PaketPelatihanProgram[]
+  pesertaDaftarUlang   PesertaDaftarUlang[]
 
   @@index([jenisPelatihanId])
   @@index([tahun])
@@ -288,6 +293,7 @@ model PaketPelatihanProgram {
   deletedAt         DateTime?                         @map("deleted_at")
   createdAt         DateTime                          @default(now()) @map("created_at")
   instrukturs       PaketPelatihanProgramInstruktur[]
+  pesertaDaftarUlang PesertaDaftarUlang[]
 
   @@index([paketPelatihanId])
   @@index([programId])
@@ -383,4 +389,50 @@ model LokasiPelatihan {
   @@index([namaLokasi])
   @@index([deletedAt])
   @@map("lokasi_pelatihan")
+}
+
+model PesertaDaftarUlang {
+  id                      String                @id @default(cuid())
+  externalId              String                @unique @map("external_id")
+  paketPelatihanId        String                @map("paket_pelatihan_id")
+  paketPelatihan          PaketPelatihan        @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
+  paketPelatihanProgramId String                @map("paket_pelatihan_program_id")
+  paketPelatihanProgram   PaketPelatihanProgram @relation(fields: [paketPelatihanProgramId], references: [id], onDelete: Cascade)
+
+  nik                String   @db.VarChar(16)
+  nama               String
+  tempatLahir        String   @map("tempat_lahir")
+  tanggalLahir       DateTime @db.Date @map("tanggal_lahir")
+  jenisKelamin       String   @map("jenis_kelamin")
+  alamatKtp          String   @db.Text @map("alamat_ktp")
+  pendidikanTerakhir String   @map("pendidikan_terakhir")
+
+  provinsiKode  String @map("provinsi_kode")
+  provinsiNama  String @map("provinsi_nama")
+  kabupatenKode String @map("kabupaten_kode")
+  kabupatenNama String @map("kabupaten_nama")
+  kecamatanKode String @map("kecamatan_kode")
+  kecamatanNama String @map("kecamatan_nama")
+  kelurahanKode String @map("kelurahan_kode")
+  kelurahanNama String @map("kelurahan_nama")
+
+  noWhatsapp String @map("no_whatsapp")
+  noDarurat  String @map("no_darurat")
+  email      String @db.VarChar(254)
+
+  waktuPersetujuan DateTime @map("waktu_persetujuan")
+  submittedAt      DateTime @map("submitted_at")
+  filesJson        Json     @default("[]") @map("files_json")
+
+  deletedAt DateTime? @map("deleted_at")
+  syncedAt  DateTime  @default(now()) @map("synced_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([nik, paketPelatihanId])
+  @@index([paketPelatihanId])
+  @@index([paketPelatihanProgramId])
+  @@index([nik])
+  @@index([deletedAt])
+  @@map("peserta_daftar_ulang")
 }

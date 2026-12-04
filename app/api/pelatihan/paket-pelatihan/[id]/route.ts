@@ -93,6 +93,8 @@ export async function PATCH(
       tglMulaiPelatihan,
       jamPelatihanPerHari = 8,
       sabtuMasuk = false,
+      membutuhkanAssesment = false,
+      assesmentWajib = false,
     } = body;
 
     const targetJenisId = jenisPelatihanId || existing.jenisPelatihanId;
@@ -144,6 +146,8 @@ export async function PATCH(
         tglMulaiPelatihan: tglMulaiPelatihan ? new Date(tglMulaiPelatihan) : existing.tglMulaiPelatihan,
         jamPelatihanPerHari: parsedJam,
         sabtuMasuk: Boolean(sabtuMasuk),
+        membutuhkanAssesment: Boolean(membutuhkanAssesment),
+        assesmentWajib: Boolean(membutuhkanAssesment) && Boolean(assesmentWajib),
       },
       include: {
         jenisPelatihan: {

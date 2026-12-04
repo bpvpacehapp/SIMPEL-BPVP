@@ -183,6 +183,8 @@ export default async function PaketPelatihanDetailPage(props: {
     tglMulaiPelatihan: paket.tglMulaiPelatihan.toISOString(),
     jamPelatihanPerHari: paket.jamPelatihanPerHari,
     sabtuMasuk: paket.sabtuMasuk,
+    membutuhkanAssesment: paket.membutuhkanAssesment,
+    assesmentWajib: paket.assesmentWajib,
     deletedAt: paket.deletedAt?.toISOString() ?? null,
     createdAt: paket.createdAt.toISOString(),
     updatedAt: paket.updatedAt.toISOString(),

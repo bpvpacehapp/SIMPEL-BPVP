@@ -26,6 +26,7 @@ import {
   IconBriefcaseFill,
   IconUserCircleFill,
   IconMapPinFill,
+  IconClipboardCheckFill,
   IconCogFill,
 } from "@/components/icons/FilledIcons";
 
@@ -81,6 +82,9 @@ export function ProtectedShell({
   const canLokasiPelatihan = allowedMenus.includes(
     "pelatihan.lokasi_pelatihan"
   );
+  const canPesertaDaftarUlang = allowedMenus.includes(
+    "pelatihan.peserta_daftar_ulang"
+  );
   const canUsers = allowedMenus.includes("administrasi.users");
   const canLogs = allowedMenus.includes("administrasi.logs");
   const hasAnyAdministrasi = canSkkni || canJenisUnit || canProglat;
@@ -88,7 +92,8 @@ export function ProtectedShell({
     canJenisPelatihan ||
     canPaketPelatihan ||
     canInstrukturOutsourcing ||
-    canLokasiPelatihan;
+    canLokasiPelatihan ||
+    canPesertaDaftarUlang;
   const hasAnyPengaturan = canUsers || canLogs;
   const roleLabel = ROLE_LABEL[user.role] || "Pengguna";
 
@@ -138,6 +143,9 @@ export function ProtectedShell({
   const isLokasiPelatihanActive = pathname.startsWith(
     "/pelatihan/lokasi-pelatihan"
   );
+  const isPesertaDaftarUlangActive = pathname.startsWith(
+    "/pelatihan/peserta-daftar-ulang"
+  );
   const isUsersActive = pathname.startsWith("/admin/users");
   const isLogsActive = pathname.startsWith("/admin/logs");
   const isAdministrasiActive =
@@ -146,7 +154,8 @@ export function ProtectedShell({
     isJenisPelatihanActive ||
     isPaketPelatihanActive ||
     isInstrukturOutsourcingActive ||
-    isLokasiPelatihanActive;
+    isLokasiPelatihanActive ||
+    isPesertaDaftarUlangActive;
   const isPengaturanActive = isUsersActive || isLogsActive;
 
   return (
@@ -394,6 +403,19 @@ export function ProtectedShell({
                       <IconMapPinFill className="h-4 w-4" />
                     </Link>
                   )}
+                  {canPesertaDaftarUlang && (
+                    <Link
+                      href="/pelatihan/peserta-daftar-ulang"
+                      title="Pelatihan — Peserta Daftar Ulang"
+                      className={`flex items-center justify-center rounded-xl py-2 transition-colors ${
+                        isPesertaDaftarUlangActive
+                          ? "bg-blue-600 text-white"
+                          : "text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <IconClipboardCheckFill className="h-4 w-4" />
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <>
@@ -471,6 +493,19 @@ export function ProtectedShell({
                         >
                           <IconMapPinFill className="h-4 w-4 shrink-0" />
                           <span className="truncate">Lokasi Pelatihan</span>
+                        </Link>
+                      )}
+                      {canPesertaDaftarUlang && (
+                        <Link
+                          href="/pelatihan/peserta-daftar-ulang"
+                          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors ${
+                            isPesertaDaftarUlangActive
+                              ? "bg-blue-600 text-white"
+                              : "text-black dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                          }`}
+                        >
+                          <IconClipboardCheckFill className="h-4 w-4 shrink-0" />
+                          <span className="truncate">Peserta Daftar Ulang</span>
                         </Link>
                       )}
                     </div>
@@ -766,6 +801,19 @@ export function ProtectedShell({
               >
                 <IconMapPinFill className="h-3.5 w-3.5" />
                 Lokasi Pelatihan
+              </Link>
+            )}
+            {canPesertaDaftarUlang && (
+              <Link
+                href="/pelatihan/peserta-daftar-ulang"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${
+                  isPesertaDaftarUlangActive
+                    ? "bg-blue-600 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-black dark:text-slate-200"
+                }`}
+              >
+                <IconClipboardCheckFill className="h-3.5 w-3.5" />
+                Peserta Daftar Ulang
               </Link>
             )}
             {canUsers && (

@@ -10,6 +10,7 @@ export type MenuKey =
   | "pelatihan.paket_pelatihan"
   | "pelatihan.instruktur_outsourcing"
   | "pelatihan.lokasi_pelatihan"
+  | "pelatihan.peserta_daftar_ulang"
   | "administrasi.users"
   | "administrasi.logs";
 
@@ -144,6 +145,21 @@ export const APP_MENUS: AppMenuDefinition[] = [
     href: "/pelatihan/lokasi-pelatihan",
     description:
       "Pengelolaan daftar lokasi pelatihan (nama lokasi, provinsi, kabupaten, alamat, dan titik koordinat).",
+    configurable: true,
+    defaultByRole: {
+      SUPER_ADMIN: true,
+      ADMIN: true,
+      ADMIN_SUB_UNIT: false,
+      USER: false,
+    },
+  },
+  {
+    key: "pelatihan.peserta_daftar_ulang",
+    label: "Peserta Daftar Ulang",
+    group: "Pelatihan",
+    href: "/pelatihan/peserta-daftar-ulang",
+    description:
+      "Data peserta yang telah melakukan daftar ulang berdasarkan paket dan program pelatihan.",
     configurable: true,
     defaultByRole: {
       SUPER_ADMIN: true,

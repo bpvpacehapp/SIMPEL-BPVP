@@ -933,6 +933,17 @@ export function PaketPelatihanDetailClient({
               {paket.sabtuMasuk ? "Ya (Sabtu Masuk)" : "Tidak (Libur)"}
             </div>
           </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="text-xs font-bold uppercase tracking-wide text-black dark:text-white">
+              Kebutuhan Assesment
+            </div>
+            <div className="mt-1.5 font-medium text-black dark:text-white">
+              {paket.membutuhkanAssesment
+                ? `Ya (${paket.assesmentWajib ? "Diwajibkan" : "Tidak Diwajibkan"})`
+                : "Tidak"}
+            </div>
+          </div>
         </div>
       </div>
 

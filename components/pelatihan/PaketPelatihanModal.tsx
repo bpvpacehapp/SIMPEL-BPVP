@@ -35,6 +35,8 @@ export interface PaketPelatihanRecord {
   tglMulaiPelatihan: string;
   jamPelatihanPerHari: number;
   sabtuMasuk: boolean;
+  membutuhkanAssesment: boolean;
+  assesmentWajib: boolean;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -104,6 +106,8 @@ export function PaketPelatihanModal({
   const [tglMulaiPelatihan, setTglMulaiPelatihan] = useState("");
   const [jamPelatihanPerHari, setJamPelatihanPerHari] = useState<number>(8);
   const [sabtuMasuk, setSabtuMasuk] = useState(false);
+  const [membutuhkanAssesment, setMembutuhkanAssesment] = useState(false);
+  const [assesmentWajib, setAssesmentWajib] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -168,6 +172,11 @@ export function PaketPelatihanModal({
       setTglMulaiPelatihan(toDateInput(editingData.tglMulaiPelatihan));
       setJamPelatihanPerHari(editingData.jamPelatihanPerHari || 8);
       setSabtuMasuk(Boolean(editingData.sabtuMasuk));
+      setMembutuhkanAssesment(Boolean(editingData.membutuhkanAssesment));
+      setAssesmentWajib(
+        Boolean(editingData.membutuhkanAssesment) &&
+          Boolean(editingData.assesmentWajib)
+      );
     } else {
       setJenisPelatihanId("");
       setTahun(currentYear);
@@ -186,6 +195,8 @@ export function PaketPelatihanModal({
       setTglMulaiPelatihan("");
       setJamPelatihanPerHari(8);
       setSabtuMasuk(false);
+      setMembutuhkanAssesment(false);
+      setAssesmentWajib(false);
     }
   }, [open, editingData, currentYear]);
 
@@ -319,6 +330,8 @@ export function PaketPelatihanModal({
         tglMulaiPelatihan,
         jamPelatihanPerHari: Number(jamPelatihanPerHari),
         sabtuMasuk,
+        membutuhkanAssesment,
+        assesmentWajib: membutuhkanAssesment ? assesmentWajib : false,
       };
 
       const url = isEdit
@@ -819,6 +832,94 @@ export function PaketPelatihanModal({
                         </span>
                       </label>
                     </div>
+                  </div>
+
+                  {/* Pengaturan Assesment */}
+                  <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-black dark:text-slate-300 mb-1.5">
+                        Membutuhkan Assesment
+                      </label>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <label
+                          className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-semibold cursor-pointer transition-colors ${
+                            !membutuhkanAssesment
+                              ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300"
+                              : "border-slate-300 bg-white text-black dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="membutuhkanAssesment"
+                            checked={!membutuhkanAssesment}
+                            onChange={() => {
+                              setMembutuhkanAssesment(false);
+                              setAssesmentWajib(false);
+                            }}
+                            className="h-4 w-4 accent-blue-700 cursor-pointer"
+                          />
+                          <span>Tidak</span>
+                        </label>
+                        <label
+                          className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-semibold cursor-pointer transition-colors ${
+                            membutuhkanAssesment
+                              ? "border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/50 dark:text-blue-300"
+                              : "border-slate-300 bg-white text-black dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="membutuhkanAssesment"
+                            checked={membutuhkanAssesment}
+                            onChange={() => setMembutuhkanAssesment(true)}
+                            className="h-4 w-4 accent-blue-700 cursor-pointer"
+                          />
+                          <span>Iya</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    {membutuhkanAssesment && (
+                      <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3 dark:border-blue-900/60 dark:bg-blue-950/30">
+                        <label className="block text-xs font-semibold text-black dark:text-slate-200 mb-1.5">
+                          Sifat Upload File Assesment (PDF)
+                        </label>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <label
+                            className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-semibold cursor-pointer transition-colors ${
+                              assesmentWajib
+                                ? "border-blue-600 bg-white text-blue-800 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300"
+                                : "border-slate-300 bg-white/80 text-black dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="assesmentWajib"
+                              checked={assesmentWajib}
+                              onChange={() => setAssesmentWajib(true)}
+                              className="h-4 w-4 accent-blue-700 cursor-pointer"
+                            />
+                            <span>Diwajibkan</span>
+                          </label>
+                          <label
+                            className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-semibold cursor-pointer transition-colors ${
+                              !assesmentWajib
+                                ? "border-blue-600 bg-white text-blue-800 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300"
+                                : "border-slate-300 bg-white/80 text-black dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-300"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="assesmentWajib"
+                              checked={!assesmentWajib}
+                              onChange={() => setAssesmentWajib(false)}
+                              className="h-4 w-4 accent-blue-700 cursor-pointer"
+                            />
+                            <span>Tidak Diwajibkan</span>
+                          </label>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
