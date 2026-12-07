@@ -39,6 +39,12 @@ export interface DaftarUlangSubmissionItem {
   createdAtIso: string;
   files: DaftarUlangFileItem[];
   isSynced?: boolean;
+  terverifikasiSisnaker?: boolean;
+  sisnakerSyncedAt?: string | null;
+  berkasChecklist?: Record<string, boolean>;
+  kelengkapanBerkas?: "LENGKAP" | "TIDAK_LENGKAP";
+  statusPenerimaan?: "BELUM_DIPUTUSKAN" | "DITERIMA" | "TIDAK_DITERIMA";
+  deletedAt?: string | null;
 }
 
 export interface DaftarUlangListResponse {

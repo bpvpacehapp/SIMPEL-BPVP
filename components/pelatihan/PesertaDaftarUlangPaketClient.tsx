@@ -159,9 +159,6 @@ export function PesertaDaftarUlangPaketClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="w-32 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Kode Program
-                </th>
                 <th className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 min-w-[220px]">
                   Judul Program
                 </th>
@@ -183,7 +180,7 @@ export function PesertaDaftarUlangPaketClient({
               {programs.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={6}
                     className="px-4 py-12 text-center text-black/60 dark:text-slate-400"
                   >
                     Belum ada program pelatihan pada batch ini.
@@ -197,9 +194,6 @@ export function PesertaDaftarUlangPaketClient({
                   >
                     <td className="px-3 py-3 text-center text-black dark:text-slate-200">
                       {idx + 1}
-                    </td>
-                    <td className="px-3 py-3 text-center font-mono text-xs text-black dark:text-slate-200">
-                      {lp.code || "-"}
                     </td>
                     <td className="px-4 py-3 text-left">
                       <div className="font-semibold text-black dark:text-white">

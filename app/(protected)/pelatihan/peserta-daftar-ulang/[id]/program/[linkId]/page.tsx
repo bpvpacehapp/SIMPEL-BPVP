@@ -68,6 +68,8 @@ export default async function PesertaDaftarUlangProgramPage({
         tahun: link.paketPelatihan.tahun,
         batch: link.paketPelatihan.batch,
         jenisPelatihanNama: link.paketPelatihan.jenisPelatihan.jenisPelatihan,
+        membutuhkanAssesment: link.paketPelatihan.membutuhkanAssesment,
+        assesmentWajib: link.paketPelatihan.assesmentWajib,
       }}
       programLink={{
         id: link.id,
@@ -77,6 +79,7 @@ export default async function PesertaDaftarUlangProgramPage({
         vocationalName: link.program.vocationalName,
         totalDuration: link.program.totalDuration,
         lokasiNama: link.lokasiPelatihan?.namaLokasi || "BPVP Banda Aceh",
+        sisnakerTrainingId: link.sisnakerTrainingId ?? null,
       }}
     />
   );

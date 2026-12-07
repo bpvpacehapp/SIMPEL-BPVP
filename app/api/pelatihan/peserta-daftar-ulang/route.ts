@@ -59,6 +59,9 @@ export async function GET(req: NextRequest) {
     sp.get("paketPelatihanProgramId")?.trim() || "";
   const q = sp.get("q")?.trim() || "";
   const source = sp.get("source")?.trim() || "live";
+  const status = sp.get("status")?.trim() || "aktif";
+  const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+  const effectiveStatus = isSuperAdmin ? status : "aktif";
   const page = Math.max(1, Number(sp.get("page") || "1") || 1);
   const limit = Math.min(
     200,
@@ -67,7 +70,7 @@ export async function GET(req: NextRequest) {
 
   let liveError: string | null = null;
 
-  if (source !== "local") {
+  if (source !== "local" && effectiveStatus === "aktif") {
     try {
       const liveRes = await fetchDaftarUlangPeserta({
         paketId: paketId || undefined,
@@ -83,23 +86,51 @@ export async function GET(req: NextRequest) {
           ? await prisma.pesertaDaftarUlang.findMany({
               where: {
                 externalId: { in: externalIds },
-                deletedAt: null,
               },
-              select: { externalId: true },
+              select: {
+                externalId: true,
+                deletedAt: true,
+                terverifikasiSisnaker: true,
+                sisnakerSyncedAt: true,
+                berkasChecklist: true,
+                kelengkapanBerkas: true,
+                statusPenerimaan: true,
+              },
             })
           : [];
-      const syncedSet = new Set(syncedRows.map((r) => r.externalId));
+      const syncedMap = new Map(syncedRows.map((r) => [r.externalId, r]));
 
-      const data = liveRes.data.map((item) => ({
-        ...item,
-        isSynced: syncedSet.has(item.id),
-      }));
+      const data = liveRes.data
+        .filter((item) => !syncedMap.get(item.id)?.deletedAt)
+        .map((item) => {
+          const local = syncedMap.get(item.id);
+          return {
+            ...item,
+            isSynced: Boolean(local),
+            deletedAt: null,
+            terverifikasiSisnaker: local?.terverifikasiSisnaker ?? false,
+            sisnakerSyncedAt: local?.sisnakerSyncedAt?.toISOString() ?? null,
+            berkasChecklist:
+              (local?.berkasChecklist as Record<string, boolean> | undefined) ??
+              {},
+            kelengkapanBerkas:
+              (local?.kelengkapanBerkas as "LENGKAP" | "TIDAK_LENGKAP") ??
+              "TIDAK_LENGKAP",
+            statusPenerimaan:
+              (local?.statusPenerimaan as
+                | "BELUM_DIPUTUSKAN"
+                | "DITERIMA"
+                | "TIDAK_DITERIMA") ?? "BELUM_DIPUTUSKAN",
+          };
+        });
+
+      const hiddenDeletedCount = liveRes.data.length - data.length;
 
       return NextResponse.json({
         success: true,
         source: "live",
         liveError: null,
-        total: liveRes.total,
+        total: Math.max(0, liveRes.total - hiddenDeletedCount),
         page: liveRes.page,
         limit: liveRes.limit,
         data,
@@ -112,10 +143,13 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // Fallback ke data lokal SIMPEL (atau saat source=local)
-  const where: Prisma.PesertaDaftarUlangWhereInput = {
-    deletedAt: null,
-  };
+  // Fallback ke data lokal SIMPEL (atau saat source=local / status=terhapus|semua)
+  const where: Prisma.PesertaDaftarUlangWhereInput = {};
+  if (effectiveStatus === "aktif") {
+    where.deletedAt = null;
+  } else if (effectiveStatus === "terhapus") {
+    where.deletedAt = { not: null };
+  }
   if (paketId) where.paketPelatihanId = paketId;
   if (paketPelatihanProgramId) {
     where.paketPelatihanProgramId = paketPelatihanProgramId;
@@ -193,6 +227,19 @@ export async function GET(req: NextRequest) {
       ? (row.filesJson as unknown as DaftarUlangFileItem[])
       : [],
     isSynced: true,
+    deletedAt: row.deletedAt?.toISOString() ?? null,
+    terverifikasiSisnaker: row.terverifikasiSisnaker,
+    sisnakerSyncedAt: row.sisnakerSyncedAt?.toISOString() ?? null,
+    berkasChecklist:
+      (row.berkasChecklist as Record<string, boolean> | undefined) ?? {},
+    kelengkapanBerkas:
+      (row.kelengkapanBerkas as "LENGKAP" | "TIDAK_LENGKAP") ??
+      "TIDAK_LENGKAP",
+    statusPenerimaan:
+      (row.statusPenerimaan as
+        | "BELUM_DIPUTUSKAN"
+        | "DITERIMA"
+        | "TIDAK_DITERIMA") ?? "BELUM_DIPUTUSKAN",
   }));
 
   return NextResponse.json({

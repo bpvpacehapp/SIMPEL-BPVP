@@ -71,6 +71,7 @@ export interface LinkedPaketProgram {
   kelas: number;
   lokasiPelatihanId: string | null;
   lokasiPelatihan: { id: string; namaLokasi: string } | null;
+  sisnakerTrainingId?: string | null;
   tglMulaiPelatihan: string | null;
   sabtuMasuk: boolean | null;
   customMasukDates: string[];
@@ -178,6 +179,7 @@ export function PaketPelatihanDetailClient({
     null
   );
   const [programLokasiId, setProgramLokasiId] = useState("");
+  const [programSisnakerId, setProgramSisnakerId] = useState("");
   const [customMasukDates, setCustomMasukDates] = useState<string[]>([]);
   const [customLiburDates, setCustomLiburDates] = useState<string[]>([]);
   const [customOnlineDates, setCustomOnlineDates] = useState<string[]>([]);
@@ -301,6 +303,7 @@ export function PaketPelatihanDetailClient({
       typeof item.sabtuMasuk === "boolean" ? item.sabtuMasuk : null
     );
     setProgramLokasiId(item.lokasiPelatihanId || "");
+    setProgramSisnakerId(item.sisnakerTrainingId || "");
     setCustomMasukDates(item.customMasukDates ?? []);
     setCustomLiburDates(item.customLiburDates ?? []);
     setCustomOnlineDates(item.customOnlineDates ?? []);
@@ -597,6 +600,7 @@ export function PaketPelatihanDetailClient({
             tglMulaiPelatihan: useDefaultStartDate ? null : customStartDate,
             sabtuMasuk: programSabtuMasuk,
             lokasiPelatihanId: programLokasiId || null,
+            sisnakerTrainingId: programSisnakerId.trim() || null,
             customMasukDates,
             customLiburDates,
             customOnlineDates,
@@ -992,9 +996,6 @@ export function PaketPelatihanDetailClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="w-32 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Kode Program
-                </th>
                 <th className="border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
                   Judul Program
                 </th>
@@ -1025,7 +1026,7 @@ export function PaketPelatihanDetailClient({
               {linkedPrograms.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={9}
                     className="px-4 py-12 text-center text-black/60 dark:text-slate-400"
                   >
                     Belum ada program pelatihan yang ditambahkan ke batch ini.
@@ -1052,9 +1053,6 @@ export function PaketPelatihanDetailClient({
                     >
                       <td className="px-3 py-3 text-center font-normal text-black dark:text-slate-200">
                         {idx + 1}
-                      </td>
-                      <td className="px-3 py-3 text-center font-mono text-xs font-normal text-black dark:text-slate-200">
-                        {item.program.code || "-"}
                       </td>
                       <td className="px-4 py-3 text-left font-normal text-black dark:text-slate-100">
                         <div className="font-medium">
@@ -1600,6 +1598,34 @@ export function PaketPelatihanDetailClient({
                         clearable={false}
                         showResetOption={false}
                       />
+                    </div>
+
+                    {/* ID Training / Batch SISNAKER (Opsional) */}
+                    <div className="border-t border-slate-200 pt-3 space-y-1.5 dark:border-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="program-sisnaker-id"
+                          className="text-xs font-bold text-black dark:text-white"
+                        >
+                          ID Training SISNAKER
+                        </label>
+                        <span className="text-[11px] text-black/60 dark:text-slate-400">
+                          Opsional (Manual)
+                        </span>
+                      </div>
+                      <input
+                        id="program-sisnaker-id"
+                        type="text"
+                        value={programSisnakerId}
+                        disabled={!canEdit || Boolean(paket.deletedAt)}
+                        onChange={(e) => setProgramSisnakerId(e.target.value)}
+                        placeholder="Contoh: 43438fcf-d869-4d29-a471-2b4c2ee9f9bc"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-black placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:disabled:bg-slate-800/50"
+                      />
+                      <p className="text-[11px] text-black/60 dark:text-slate-400">
+                        Digunakan untuk pencocokan peserta di menu Peserta
+                        Daftar Ulang via API Kemnaker.
+                      </p>
                     </div>
                   </div>
 

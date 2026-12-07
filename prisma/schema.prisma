@@ -282,9 +282,10 @@ model PaketPelatihanProgram {
   programId         String         @map("program_id")
   program           ProglatProgram   @relation(fields: [programId], references: [id], onDelete: Restrict)
   kelas             Int              @default(1)
-  lokasiPelatihanId String?          @map("lokasi_pelatihan_id")
-  lokasiPelatihan   LokasiPelatihan? @relation(fields: [lokasiPelatihanId], references: [id], onDelete: Restrict)
-  tglMulaiPelatihan DateTime?                         @map("tgl_mulai_pelatihan")
+  lokasiPelatihanId  String?          @map("lokasi_pelatihan_id")
+  lokasiPelatihan    LokasiPelatihan? @relation(fields: [lokasiPelatihanId], references: [id], onDelete: Restrict)
+  sisnakerTrainingId String?          @map("sisnaker_training_id")
+  tglMulaiPelatihan  DateTime?                         @map("tgl_mulai_pelatihan")
   sabtuMasuk        Boolean?                          @map("sabtu_masuk")
   customMasukDates  String[]                          @default([]) @map("custom_masuk_dates")
   customLiburDates  String[]                          @default([]) @map("custom_libur_dates")
@@ -424,6 +425,12 @@ model PesertaDaftarUlang {
   submittedAt      DateTime @map("submitted_at")
   filesJson        Json     @default("[]") @map("files_json")
 
+  terverifikasiSisnaker Boolean   @default(false) @map("terverifikasi_sisnaker")
+  sisnakerSyncedAt      DateTime? @map("sisnaker_synced_at")
+  berkasChecklist       Json      @default("{}") @map("berkas_checklist")
+  kelengkapanBerkas     String    @default("TIDAK_LENGKAP") @map("kelengkapan_berkas")
+  statusPenerimaan      String    @default("BELUM_DIPUTUSKAN") @map("status_penerimaan")
+
   deletedAt DateTime? @map("deleted_at")
   syncedAt  DateTime  @default(now()) @map("synced_at")
   createdAt DateTime  @default(now()) @map("created_at")
@@ -435,4 +442,13 @@ model PesertaDaftarUlang {
   @@index([nik])
   @@index([deletedAt])
   @@map("peserta_daftar_ulang")
+}
+
+model IntegrationToken {
+  key            String   @id
+  encryptedValue String   @db.Text @map("encrypted_value")
+  updatedById    String?  @map("updated_by_id")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("integration_tokens")
 }

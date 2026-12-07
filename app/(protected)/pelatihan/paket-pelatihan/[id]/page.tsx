@@ -197,6 +197,7 @@ export default async function PaketPelatihanDetailPage(props: {
     kelas: lp.kelas ?? 1,
     lokasiPelatihanId: lp.lokasiPelatihanId ?? null,
     lokasiPelatihan: lp.lokasiPelatihan ?? null,
+    sisnakerTrainingId: lp.sisnakerTrainingId ?? null,
     tglMulaiPelatihan: lp.tglMulaiPelatihan?.toISOString() ?? null,
     sabtuMasuk: lp.sabtuMasuk ?? null,
     customMasukDates: lp.customMasukDates ?? [],

@@ -60,6 +60,7 @@ export async function PATCH(
       tglMulaiPelatihan?: string | null;
       sabtuMasuk?: boolean | null;
       lokasiPelatihanId?: string | null;
+      sisnakerTrainingId?: string | null;
       customMasukDates?: string[];
       customLiburDates?: string[];
       customOnlineDates?: string[];
@@ -140,6 +141,9 @@ export async function PATCH(
       }
     }
 
+    const hasSisnakerPayload = body.sisnakerTrainingId !== undefined;
+    const sisnakerTrainingId = body.sisnakerTrainingId?.trim() || null;
+
     let parsedDate: Date | null = null;
     if (body.tglMulaiPelatihan && body.tglMulaiPelatihan.trim() !== "") {
       const dateOnly = toDateOnlyString(body.tglMulaiPelatihan);
@@ -217,6 +221,7 @@ export async function PATCH(
           tglMulaiPelatihan: parsedDate,
           sabtuMasuk: parsedSabtuMasuk,
           ...(hasLokasiPayload ? { lokasiPelatihanId } : {}),
+          ...(hasSisnakerPayload ? { sisnakerTrainingId } : {}),
           customMasukDates,
           customLiburDates,
           customOnlineDates,
