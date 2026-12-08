@@ -77,7 +77,6 @@ export async function upsertPesertaFromSubmission(
   const now = new Date();
 
   const commonData = {
-    nomorBukti: item.nomorBukti,
     paketPelatihanId: item.paketId,
     paketPelatihanProgramId: item.paketPelatihanProgramId,
     nik: item.nik,

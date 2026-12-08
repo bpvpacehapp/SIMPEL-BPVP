@@ -41,6 +41,7 @@ export async function PATCH(req: NextRequest) {
       submission?: DaftarUlangSubmissionItem;
       berkasChecklist?: BerkasChecklistMap;
       statusPenerimaan?: StatusPenerimaan;
+      alasanDitolak?: string | null;
     };
 
     const externalId =
@@ -83,7 +84,7 @@ export async function PATCH(req: NextRequest) {
         userName: session.user.nama,
         aksi: "RESTORE_PESERTA_DAFTAR_ULANG",
         modul: "PELATIHAN_DAFTAR_ULANG",
-        detail: `Memulihkan peserta daftar ulang "${restored.nama}" (${restored.nomorBukti}).`,
+        detail: `Memulihkan peserta daftar ulang "${restored.nama}" (NIK: ${restored.nik}).`,
         dataSebelum: { id: target.id, deletedAt: target.deletedAt },
         dataSesudah: { id: restored.id, deletedAt: null },
         ipAddress: extractClientIp(req.headers),
@@ -171,6 +172,18 @@ export async function PATCH(req: NextRequest) {
         );
       }
       updateData.statusPenerimaan = body.statusPenerimaan;
+      if (body.statusPenerimaan === "TIDAK_DITERIMA") {
+        if (body.alasanDitolak !== undefined) {
+          updateData.alasanDitolak = body.alasanDitolak?.trim() || null;
+        }
+      } else {
+        updateData.alasanDitolak = null;
+      }
+    } else if (
+      body.alasanDitolak !== undefined &&
+      existing.statusPenerimaan === "TIDAK_DITERIMA"
+    ) {
+      updateData.alasanDitolak = body.alasanDitolak?.trim() || null;
     }
 
     const updated = await prisma.pesertaDaftarUlang.update({
@@ -183,14 +196,16 @@ export async function PATCH(req: NextRequest) {
       userName: session.user.nama,
       aksi: "VERIFIKASI_PESERTA_DAFTAR_ULANG",
       modul: "PELATIHAN_DAFTAR_ULANG",
-      detail: `Memperbarui verifikasi peserta "${updated.nama}" (${updated.nomorBukti}): berkas ${updated.kelengkapanBerkas}, penerimaan ${updated.statusPenerimaan}.`,
+      detail: `Memperbarui verifikasi peserta "${updated.nama}" (NIK: ${updated.nik}): berkas ${updated.kelengkapanBerkas}, penerimaan ${updated.statusPenerimaan}${updated.alasanDitolak ? ` (alasan: ${updated.alasanDitolak})` : ""}.`,
       dataSebelum: {
         kelengkapanBerkas: existing.kelengkapanBerkas,
         statusPenerimaan: existing.statusPenerimaan,
+        alasanDitolak: existing.alasanDitolak,
       },
       dataSesudah: {
         kelengkapanBerkas: updated.kelengkapanBerkas,
         statusPenerimaan: updated.statusPenerimaan,
+        alasanDitolak: updated.alasanDitolak,
       },
       ipAddress: extractClientIp(req.headers),
     });
@@ -204,6 +219,7 @@ export async function PATCH(req: NextRequest) {
         berkasChecklist: updated.berkasChecklist,
         kelengkapanBerkas: updated.kelengkapanBerkas,
         statusPenerimaan: updated.statusPenerimaan,
+        alasanDitolak: updated.alasanDitolak,
       },
       message: "Status verifikasi peserta berhasil diperbarui.",
     });
@@ -285,7 +301,7 @@ export async function DELETE(req: NextRequest) {
       userName: session.user.nama,
       aksi: "HAPUS_PESERTA_DAFTAR_ULANG",
       modul: "PELATIHAN_DAFTAR_ULANG",
-      detail: `Menghapus (soft delete) peserta daftar ulang "${deleted.nama}" (${deleted.nomorBukti}).`,
+      detail: `Menghapus (soft delete) peserta daftar ulang "${deleted.nama}" (NIK: ${deleted.nik}).`,
       dataSebelum: { id: existing.id, deletedAt: null },
       dataSesudah: { id: deleted.id, deletedAt: deleted.deletedAt },
       ipAddress: extractClientIp(req.headers),

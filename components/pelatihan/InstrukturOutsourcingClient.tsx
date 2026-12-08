@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Role } from "@prisma/client";
 import { PaginationBar } from "@/components/ui/PaginationBar";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/components/providers/ToastProvider";
 import { safeParseJson, toUserFriendlyMessage } from "@/lib/error-messages";
@@ -57,6 +58,14 @@ export function InstrukturOutsourcingClient({
   // Modal Preview Foto Profil (lebih besar)
   const [photoPreviewTarget, setPhotoPreviewTarget] =
     useState<InstrukturOutsourcingRecord | null>(null);
+
+  const { sort, toggleSort, sortedItems: sortedRows } = useTableSort(rows, {
+    nama: (r) => r.namaLengkap,
+    nik: (r) => r.nik,
+    pendidikan: (r) => r.pendidikanTerakhir,
+    instansi: (r) => r.asalInstansi || "",
+    domisili: (r) => `${r.kabupatenNama}, ${r.provinsiNama}`,
+  });
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -269,24 +278,44 @@ export function InstrukturOutsourcingClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700 min-w-[230px]">
-                  Instruktur
-                </th>
-                <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  NIK
-                </th>
-                <th className="w-28 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Pendidikan
-                </th>
-                <th className="border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 min-w-[200px]">
-                  Asal & Alamat Instansi
-                </th>
+                <SortableTh
+                  label="Instruktur"
+                  sortKey="nama"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[230px]"
+                />
+                <SortableTh
+                  label="NIK"
+                  sortKey="nik"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-40 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Pendidikan"
+                  sortKey="pendidikan"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-28 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Asal & Alamat Instansi"
+                  sortKey="instansi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-3 py-3.5 min-w-[200px]"
+                />
                 <th className="border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 min-w-[180px]">
                   Kontak
                 </th>
-                <th className="border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 min-w-[200px]">
-                  Domisili
-                </th>
+                <SortableTh
+                  label="Domisili"
+                  sortKey="domisili"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-3 py-3.5 min-w-[200px]"
+                />
                 <th className="w-44 border-b border-slate-200 px-4 py-3.5 dark:border-slate-700">
                   Aksi
                 </th>
@@ -313,7 +342,7 @@ export function InstrukturOutsourcingClient({
                   </td>
                 </tr>
               ) : (
-                rows.map((r, idx) => {
+                sortedRows.map((r, idx) => {
                   const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
                   const isDeleted = Boolean(r.deletedAt);
 

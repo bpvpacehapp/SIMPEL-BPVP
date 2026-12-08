@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { PaginationBar } from "@/components/ui/PaginationBar";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/components/providers/ToastProvider";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
@@ -33,7 +34,7 @@ function formatDate(iso?: string | null): string {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "-";
     return d.toLocaleDateString("id-ID", {
-      day: "2-digit",
+      day: "numeric",
       month: "short",
       year: "numeric",
     });
@@ -73,6 +74,16 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
 
   // Busy state untuk pemulihan
   const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const { sort, toggleSort, sortedItems: sortedRows } = useTableSort(rows, {
+    jenis: (r) => r.jenisPelatihan?.jenisPelatihan || "",
+    batch: (r) => r.batch,
+    tahun: (r) => r.tahun,
+    mulai: (r) => r.tglMulaiPelatihan,
+    jp: (r) => r.jamPelatihanPerHari,
+    sabtu: (r) => Boolean(r.sabtuMasuk),
+    program: (r) => r._count?.programs ?? 0,
+  });
 
   // Fetch daftar Jenis Pelatihan untuk pilihan combobox
   useEffect(() => {
@@ -352,19 +363,57 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
             <thead className="bg-slate-100 text-[13.5px] font-bold text-black dark:bg-slate-800 dark:text-white text-center">
               {/* Baris Header 1 */}
               <tr className="border-b border-slate-200 dark:border-slate-700 bg-slate-100 font-bold text-black dark:bg-slate-800 dark:text-white text-center">
-                <th className="px-4 py-3.5 w-14 text-center">No</th>
-                <th className="px-4 py-3.5 text-center min-w-[220px]">
-                  Jenis Pelatihan
-                </th>
-                <th className="px-4 py-3.5 w-28 text-center">Batch</th>
-                <th className="px-4 py-3.5 w-24 text-center">Tahun</th>
-                <th className="px-4 py-3.5 min-w-[140px] text-center">
-                  Mulai Pelatihan
-                </th>
-                <th className="px-4 py-3.5 w-24 text-center">JP / Hari</th>
-                <th className="px-4 py-3.5 w-28 text-center">Sabtu Masuk</th>
-                <th className="px-4 py-3.5 w-28 text-center">Program</th>
-                <th className="px-4 py-3.5 w-44 text-center">Aksi</th>
+                <th className="px-4 py-3.5 w-14 text-center border-b border-slate-200 dark:border-slate-700">No</th>
+                <SortableTh
+                  label="Jenis Pelatihan"
+                  sortKey="jenis"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[220px]"
+                />
+                <SortableTh
+                  label="Batch"
+                  sortKey="batch"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-28"
+                />
+                <SortableTh
+                  label="Tahun"
+                  sortKey="tahun"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-24"
+                />
+                <SortableTh
+                  label="Mulai Pelatihan"
+                  sortKey="mulai"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[140px]"
+                />
+                <SortableTh
+                  label="JP / Hari"
+                  sortKey="jp"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-24"
+                />
+                <SortableTh
+                  label="Sabtu Masuk"
+                  sortKey="sabtu"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-28"
+                />
+                <SortableTh
+                  label="Program"
+                  sortKey="program"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-28"
+                />
+                <th className="px-4 py-3.5 w-44 text-center border-b border-slate-200 dark:border-slate-700">Aksi</th>
               </tr>
             </thead>
 
@@ -383,7 +432,7 @@ export function PaketPelatihanClient({ userRole }: PaketPelatihanClientProps) {
                   </td>
                 </tr>
               ) : (
-                rows.map((r, idx) => {
+                sortedRows.map((r, idx) => {
                   const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
                   const isDeleted = Boolean(r.deletedAt);
                   const programCount = r._count?.programs ?? 0;

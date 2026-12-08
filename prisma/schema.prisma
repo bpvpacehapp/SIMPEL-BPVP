@@ -430,6 +430,7 @@ model PesertaDaftarUlang {
   berkasChecklist       Json      @default("{}") @map("berkas_checklist")
   kelengkapanBerkas     String    @default("TIDAK_LENGKAP") @map("kelengkapan_berkas")
   statusPenerimaan      String    @default("BELUM_DIPUTUSKAN") @map("status_penerimaan")
+  alasanDitolak         String?   @db.Text @map("alasan_ditolak")
 
   deletedAt DateTime? @map("deleted_at")
   syncedAt  DateTime  @default(now()) @map("synced_at")

@@ -8,7 +8,8 @@ import {
   FileCheck2,
   KeyRound,
   Eye,
-  ExternalLink,
+  EyeOff,
+  ClipboardPaste,
 } from "lucide-react";
 import {
   IconArrowLeftFill,
@@ -19,6 +20,8 @@ import {
   IconTrashFill,
 } from "@/components/icons/FilledIcons";
 import { PaginationBar } from "@/components/ui/PaginationBar";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
+import { FilePreviewViewer } from "@/components/ui/FilePreviewViewer";
 import { useToast } from "@/components/providers/ToastProvider";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
 import { toRoman } from "@/lib/training-schedule";
@@ -134,7 +137,7 @@ function formatWaktuDaftar(
   }
   const tanggal = new Intl.DateTimeFormat("id-ID", {
     timeZone: "Asia/Jakarta",
-    day: "2-digit",
+    day: "numeric",
     month: "long",
     year: "numeric",
   }).format(d);
@@ -145,6 +148,48 @@ function formatWaktuDaftar(
     hour12: false,
   }).format(d);
   return { tanggal, jam: `${jamRaw} WIB` };
+}
+
+function getPesertaStatusInfo(r: DaftarUlangSubmissionItem): {
+  label: string;
+  badgeClass: string;
+  tooltip?: string;
+} {
+  if (r.statusPenerimaan === "DITERIMA") {
+    return {
+      label: "Diterima",
+      badgeClass:
+        "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
+    };
+  }
+  if (r.statusPenerimaan === "TIDAK_DITERIMA") {
+    return {
+      label: "Ditolak",
+      badgeClass:
+        "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300",
+      tooltip: r.alasanDitolak ? `Alasan: ${r.alasanDitolak}` : "Ditolak",
+    };
+  }
+  if (r.kelengkapanBerkas === "LENGKAP") {
+    return {
+      label: "Berkas Lengkap",
+      badgeClass:
+        "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300",
+    };
+  }
+  const anyChecked = Object.values(r.berkasChecklist || {}).some(Boolean);
+  if (anyChecked) {
+    return {
+      label: "Belum Lengkap",
+      badgeClass:
+        "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+    };
+  }
+  return {
+    label: "Menunggu",
+    badgeClass:
+      "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  };
 }
 
 export function PesertaDaftarUlangProgramClient({
@@ -178,32 +223,33 @@ export function PesertaDaftarUlangProgramClient({
   const [total, setTotal] = useState(0);
   const limit = 25;
 
-  // Modal Cek Data + Checklist Mandiri
+  // Modal Cek Data + Checklist Mandiri + Keputusan Penerimaan
   const [cekTarget, setCekTarget] =
     useState<DaftarUlangSubmissionItem | null>(null);
   const [draftChecklist, setDraftChecklist] = useState<
     Record<string, boolean>
   >({});
+  const [draftStatusPenerimaan, setDraftStatusPenerimaan] =
+    useState<StatusPenerimaan>("BELUM_DIPUTUSKAN");
+  const [draftAlasanDitolak, setDraftAlasanDitolak] = useState("");
+  const [cekActiveFileType, setCekActiveFileType] = useState<BerkasKey>("ktp");
   const [savingChecklist, setSavingChecklist] = useState(false);
 
   // Panel Preview Geser di samping tabel
   const [previewTarget, setPreviewTarget] =
     useState<DaftarUlangSubmissionItem | null>(null);
   const [activeFileType, setActiveFileType] = useState<BerkasKey>("ktp");
+  const [savingQuickCheck, setSavingQuickCheck] = useState(false);
 
   // Modal Input Bearer Token SISNAKER
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const [tokenError, setTokenError] = useState<string | null>(null);
   const [savingToken, setSavingToken] = useState(false);
   const [hasToken, setHasToken] = useState(false);
   const [retrySisnakerAfterToken, setRetrySisnakerAfterToken] =
     useState(false);
-
-  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
-  const [confirmPenerimaan, setConfirmPenerimaan] = useState<{
-    row: DaftarUlangSubmissionItem;
-    status: "DITERIMA" | "TIDAK_DITERIMA" | null;
-  } | null>(null);
 
   const fetchTokenStatus = useCallback(async () => {
     try {
@@ -397,23 +443,42 @@ export function PesertaDaftarUlangProgramClient({
       });
       const json = await res.json();
 
-      if (res.status === 401 && json.needsToken) {
+      if (res.status === 401 || json.needsToken) {
+        const errText =
+          json.message ||
+          "Token Bearer SISNAKER telah expired, salah, atau tidak memiliki akses. Silakan masukkan token baru.";
         setHasToken(false);
         setRetrySisnakerAfterToken(true);
         setTokenInput("");
+        setShowToken(false);
+        setTokenError(errText);
         setTokenModalOpen(true);
         showToast({
           type: "error",
-          title: "Token SISNAKER Expired / Belum Diisi",
-          message:
-            json.message ||
-            "Kode autentikasi Bearer telah expired atau salah. Silakan masukkan token baru.",
+          title: "Token SISNAKER Expired / Tidak Valid",
+          message: errText,
         });
         return;
       }
 
       if (!res.ok) {
-        throw new Error(json.message || "Gagal sinkronisasi dengan SISNAKER.");
+        const errorTitles: Record<string, string> = {
+          TIMEOUT: "Koneksi SISNAKER Timeout",
+          SERVER_UNREACHABLE: "Server SISNAKER Tidak Terjangkau",
+          SERVER_DOWN: "Server SISNAKER Sedang Gangguan",
+          NOT_FOUND: "ID Training Tidak Ditemukan",
+          RATE_LIMIT: "Terlalu Banyak Permintaan",
+          INVALID_RESPONSE: "Respon SISNAKER Tidak Valid",
+        };
+        showToast({
+          type: "error",
+          title:
+            (json.errorCode && errorTitles[json.errorCode]) ||
+            "Gagal Sinkron SISNAKER",
+          message:
+            json.message || "Gagal melakukan sinkronisasi dengan SISNAKER.",
+        });
+        return;
       }
 
       showToast({
@@ -436,15 +501,40 @@ export function PesertaDaftarUlangProgramClient({
     }
   };
 
+  const handlePasteToken = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      const cleaned = text.replace(/^Bearer\s+/i, "").trim();
+      if (!cleaned) {
+        showToast({
+          type: "error",
+          title: "Clipboard Kosong",
+          message: "Tidak ada teks token di clipboard Anda.",
+        });
+        return;
+      }
+      setTokenInput(cleaned);
+      setTokenError(null);
+    } catch {
+      showToast({
+        type: "error",
+        title: "Gagal Membaca Clipboard",
+        message: "Izinkan akses clipboard atau tempel manual dengan Ctrl+V.",
+      });
+    }
+  };
+
   const handleSaveToken = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tokenInput.trim()) return;
+    const cleanedToken = tokenInput.replace(/^Bearer\s+/i, "").trim();
+    if (!cleanedToken) return;
     setSavingToken(true);
+    setTokenError(null);
     try {
       const res = await fetch("/api/pelatihan/peserta-daftar-ulang/sisnaker", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: tokenInput.trim() }),
+        body: JSON.stringify({ token: cleanedToken }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -453,6 +543,7 @@ export function PesertaDaftarUlangProgramClient({
       setHasToken(true);
       setTokenModalOpen(false);
       setTokenInput("");
+      setShowToken(false);
       showToast({
         type: "success",
         title: "Token Disimpan",
@@ -463,10 +554,12 @@ export function PesertaDaftarUlangProgramClient({
         void handleSyncSisnaker();
       }
     } catch (error) {
+      const msg = toUserFriendlyMessage(error, "Token tidak valid.");
+      setTokenError(msg);
       showToast({
         type: "error",
         title: "Gagal Menyimpan Token",
-        message: toUserFriendlyMessage(error, "Token tidak valid."),
+        message: msg,
       });
     } finally {
       setSavingToken(false);
@@ -482,12 +575,22 @@ export function PesertaDaftarUlangProgramClient({
       formulirPendaftaran: Boolean(row.berkasChecklist?.formulirPendaftaran),
       screenshotInstagram: Boolean(row.berkasChecklist?.screenshotInstagram),
     });
+    setDraftStatusPenerimaan(row.statusPenerimaan || "BELUM_DIPUTUSKAN");
+    setDraftAlasanDitolak(row.alasanDitolak || "");
+    const firstAvailable = BERKAS_ITEMS.find((b) =>
+      row.files.some((f) => b.apiJenis.includes(f.jenis))
+    );
+    setCekActiveFileType(firstAvailable?.key || "ktp");
   };
 
-  const handleSaveChecklist = async () => {
+  const handleSaveCekData = async () => {
     if (!cekTarget) return;
     setSavingChecklist(true);
     try {
+      const cleanedAlasan =
+        draftStatusPenerimaan === "TIDAK_DITERIMA"
+          ? draftAlasanDitolak.trim() || null
+          : null;
       const res = await fetch("/api/pelatihan/peserta-daftar-ulang/verify", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -495,20 +598,18 @@ export function PesertaDaftarUlangProgramClient({
           externalId: cekTarget.id,
           submission: cekTarget,
           berkasChecklist: draftChecklist,
+          statusPenerimaan: draftStatusPenerimaan,
+          alasanDitolak: cleanedAlasan,
         }),
       });
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.message || "Gagal menyimpan checklist berkas.");
+        throw new Error(json.message || "Gagal menyimpan verifikasi peserta.");
       }
       showToast({
         type: "success",
-        title: "Checklist Disimpan",
-        message: `Status berkas ${cekTarget.nama}: ${
-          json.data?.kelengkapanBerkas === "LENGKAP"
-            ? "Lengkap"
-            : "Tidak Lengkap"
-        }.`,
+        title: "Verifikasi Disimpan",
+        message: `Data & status ${cekTarget.nama} berhasil diperbarui.`,
       });
       setCekTarget(null);
       void fetchPeserta();
@@ -516,18 +617,44 @@ export function PesertaDaftarUlangProgramClient({
       showToast({
         type: "error",
         title: "Gagal Menyimpan",
-        message: toUserFriendlyMessage(error, "Gagal menyimpan checklist."),
+        message: toUserFriendlyMessage(error, "Gagal menyimpan verifikasi."),
       });
     } finally {
       setSavingChecklist(false);
     }
   };
 
-  const handleSetPenerimaan = async (
+  const handleToggleQuickChecklist = async (
     row: DaftarUlangSubmissionItem,
-    status: StatusPenerimaan
+    key: BerkasKey,
+    nextVal: boolean
   ) => {
-    setUpdatingStatusId(row.id);
+    if (!canEdit) return;
+    const nextChecklist = {
+      ktp: Boolean(row.berkasChecklist?.ktp),
+      ijazah: Boolean(row.berkasChecklist?.ijazah),
+      assesmen: Boolean(row.berkasChecklist?.assesmen),
+      formulirPendaftaran: Boolean(row.berkasChecklist?.formulirPendaftaran),
+      screenshotInstagram: Boolean(row.berkasChecklist?.screenshotInstagram),
+      [key]: nextVal,
+    };
+
+    // Optimistic update agar UI & Cek Data langsung sinkron
+    setRows((prev) =>
+      prev.map((item) =>
+        item.id === row.id ? { ...item, berkasChecklist: nextChecklist } : item
+      )
+    );
+    setPreviewTarget((prev) =>
+      prev && prev.id === row.id
+        ? { ...prev, berkasChecklist: nextChecklist }
+        : prev
+    );
+    if (cekTarget?.id === row.id) {
+      setDraftChecklist(nextChecklist);
+    }
+
+    setSavingQuickCheck(true);
     try {
       const res = await fetch("/api/pelatihan/peserta-daftar-ulang/verify", {
         method: "PATCH",
@@ -535,38 +662,57 @@ export function PesertaDaftarUlangProgramClient({
         body: JSON.stringify({
           externalId: row.id,
           submission: row,
-          statusPenerimaan: status,
+          berkasChecklist: nextChecklist,
         }),
       });
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.message || "Gagal memperbarui status penerimaan.");
+        throw new Error(json.message || "Gagal menyimpan checklist berkas.");
       }
-      showToast({
-        type: "success",
-        title: "Status Diperbarui",
-        message: `${row.nama} ditandai sebagai ${
-          status === "DITERIMA"
-            ? "Diterima"
-            : status === "TIDAK_DITERIMA"
-              ? "Tidak Diterima"
-              : "Belum Diputuskan"
-        }.`,
-      });
-      if (cekTarget?.id === row.id) {
-        setCekTarget((prev) =>
-          prev ? { ...prev, statusPenerimaan: status } : null
-        );
-      }
-      void fetchPeserta();
+      const updatedKelengkapan = json.data?.kelengkapanBerkas;
+      setRows((prev) =>
+        prev.map((item) =>
+          item.id === row.id
+            ? {
+                ...item,
+                isSynced: true,
+                berkasChecklist: nextChecklist,
+                kelengkapanBerkas: updatedKelengkapan ?? item.kelengkapanBerkas,
+              }
+            : item
+        )
+      );
+      setPreviewTarget((prev) =>
+        prev && prev.id === row.id
+          ? {
+              ...prev,
+              isSynced: true,
+              berkasChecklist: nextChecklist,
+              kelengkapanBerkas: updatedKelengkapan ?? prev.kelengkapanBerkas,
+            }
+          : prev
+      );
     } catch (error) {
+      // Rollback jika gagal
+      setRows((prev) =>
+        prev.map((item) =>
+          item.id === row.id
+            ? { ...item, berkasChecklist: row.berkasChecklist }
+            : item
+        )
+      );
+      setPreviewTarget((prev) =>
+        prev && prev.id === row.id
+          ? { ...prev, berkasChecklist: row.berkasChecklist }
+          : prev
+      );
       showToast({
         type: "error",
-        title: "Gagal Memperbarui",
-        message: toUserFriendlyMessage(error, "Gagal mengubah status penerimaan."),
+        title: "Gagal Menyimpan Checklist",
+        message: toUserFriendlyMessage(error, "Gagal memperbarui checklist."),
       });
     } finally {
-      setUpdatingStatusId(null);
+      setSavingQuickCheck(false);
     }
   };
 
@@ -587,6 +733,25 @@ export function PesertaDaftarUlangProgramClient({
       previewTarget.files.find((f) => spec.apiJenis.includes(f.jenis)) || null
     );
   }, [previewTarget, activeFileType]);
+
+  const activeCekPreviewFile = useMemo(() => {
+    if (!cekTarget) return null;
+    const spec = BERKAS_ITEMS.find((b) => b.key === cekActiveFileType);
+    if (!spec) return null;
+    return (
+      cekTarget.files.find((f) => spec.apiJenis.includes(f.jenis)) || null
+    );
+  }, [cekTarget, cekActiveFileType]);
+
+  const { sort, toggleSort, sortedItems: sortedRows } = useTableSort(rows, {
+    sisnaker: (r) => Boolean(r.terverifikasiSisnaker),
+    nama: (r) => r.nama,
+    nik: (r) => r.nik,
+    email: (r) => r.email,
+    waktu: (r) => r.createdAtIso || r.createdAt,
+    berkas: (r) => getPesertaStatusInfo(r).label,
+    lokal: (r) => Boolean(r.isSynced),
+  });
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const isPreviewOpen = Boolean(previewTarget);
@@ -648,6 +813,8 @@ export function PesertaDaftarUlangProgramClient({
                 onClick={() => {
                   setRetrySisnakerAfterToken(false);
                   setTokenInput("");
+                  setTokenError(null);
+                  setShowToken(false);
                   setTokenModalOpen(true);
                 }}
                 title="Atur / perbarui Bearer Token SISNAKER"
@@ -778,39 +945,64 @@ export function PesertaDaftarUlangProgramClient({
             <table className="w-full border-collapse text-[13px]">
               <thead className="bg-slate-100 text-[13px] font-bold text-black dark:bg-slate-800 dark:text-white text-center">
                 <tr>
-                  <th
-                    className="w-20 border-b border-slate-200 px-2.5 py-3.5 dark:border-slate-700"
+                  <SortableTh
+                    label="SISNAKER"
+                    sortKey="sisnaker"
+                    sort={sort}
+                    onSort={toggleSort}
                     title="Status Verifikasi SISNAKER"
-                  >
-                    SISNAKER
-                  </th>
+                    className="w-24 px-2.5 py-3.5"
+                  />
                   <th className="w-12 border-b border-slate-200 px-2.5 py-3.5 dark:border-slate-700">
                     No
                   </th>
-                  <th className="border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 min-w-[180px]">
-                    Nama Peserta
-                  </th>
-                  <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 whitespace-nowrap">
-                    NIK
-                  </th>
-                  <th className="border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 min-w-[170px]">
-                    Email
-                  </th>
+                  <SortableTh
+                    label="Nama Peserta"
+                    sortKey="nama"
+                    sort={sort}
+                    onSort={toggleSort}
+                    align="left"
+                    className="px-3 py-3.5 min-w-[180px]"
+                  />
+                  <SortableTh
+                    label="NIK"
+                    sortKey="nik"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="w-40 px-3 py-3.5 whitespace-nowrap"
+                  />
+                  <SortableTh
+                    label="Email"
+                    sortKey="email"
+                    sort={sort}
+                    onSort={toggleSort}
+                    align="left"
+                    className="px-3 py-3.5 min-w-[170px]"
+                  />
                   <th className="w-36 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 whitespace-nowrap">
                     No. HP
                   </th>
-                  <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 whitespace-nowrap">
-                    Waktu Daftar
-                  </th>
-                  <th className="w-36 border-b border-slate-200 px-2.5 py-3.5 dark:border-slate-700 whitespace-nowrap">
-                    Kelengkapan Berkas
-                  </th>
-                  <th className="w-32 border-b border-slate-200 px-2.5 py-3.5 dark:border-slate-700 whitespace-nowrap">
-                    Status Lokal
-                  </th>
-                  <th className="w-40 border-b border-slate-200 px-2.5 py-3.5 dark:border-slate-700">
-                    Penerimaan
-                  </th>
+                  <SortableTh
+                    label="Waktu Daftar"
+                    sortKey="waktu"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="w-40 px-3 py-3.5 whitespace-nowrap"
+                  />
+                  <SortableTh
+                    label="Status"
+                    sortKey="berkas"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="w-36 px-2.5 py-3.5 whitespace-nowrap"
+                  />
+                  <SortableTh
+                    label="Status Lokal"
+                    sortKey="lokal"
+                    sort={sort}
+                    onSort={toggleSort}
+                    className="w-32 px-2.5 py-3.5 whitespace-nowrap"
+                  />
                   <th className="border-b border-slate-200 px-3 py-3.5 dark:border-slate-700 whitespace-nowrap">
                     Aksi
                   </th>
@@ -820,7 +1012,7 @@ export function PesertaDaftarUlangProgramClient({
                 {loading && rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={10}
                       className="px-4 py-12 text-center text-black/60 dark:text-slate-400"
                     >
                       <IconRefreshFill className="h-6 w-6 animate-spin mx-auto mb-2 text-blue-600" />
@@ -830,7 +1022,7 @@ export function PesertaDaftarUlangProgramClient({
                 ) : rows.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={11}
+                      colSpan={10}
                       className="px-4 py-12 text-center text-black/60 dark:text-slate-400"
                     >
                       Belum ada peserta yang melakukan daftar ulang pada program
@@ -838,10 +1030,10 @@ export function PesertaDaftarUlangProgramClient({
                     </td>
                   </tr>
                 ) : (
-                  rows.map((r, idx) => {
+                  sortedRows.map((r, idx) => {
                     const isPreviewSelected = previewTarget?.id === r.id;
                     const isDeleted = Boolean(r.deletedAt);
-                    const penerimaan = r.statusPenerimaan || "BELUM_DIPUTUSKAN";
+                    const statusInfo = getPesertaStatusInfo(r);
                     const waktu = formatWaktuDaftar(r.createdAtIso, r.createdAt);
 
                     return (
@@ -856,17 +1048,21 @@ export function PesertaDaftarUlangProgramClient({
                         }`}
                       >
                         <td className="px-2.5 py-3 text-center">
-                          <input
-                            type="checkbox"
-                            readOnly
-                            checked={Boolean(r.terverifikasiSisnaker)}
-                            title={
-                              r.terverifikasiSisnaker
-                                ? "Terverifikasi sinkron dengan SISNAKER"
-                                : "Belum sinkron / tidak ditemukan di SISNAKER"
-                            }
-                            className="h-4 w-4 rounded border-slate-300 accent-emerald-700 pointer-events-none cursor-default"
-                          />
+                          {r.terverifikasiSisnaker ? (
+                            <span
+                              title="Terverifikasi sinkron dengan SISNAKER"
+                              className="inline-flex items-center justify-center"
+                            >
+                              <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                            </span>
+                          ) : (
+                            <span
+                              title="Belum sinkron / tidak ditemukan di SISNAKER"
+                              className="inline-flex items-center justify-center"
+                            >
+                              <XCircle className="h-5 w-5 text-rose-500 dark:text-rose-400" />
+                            </span>
+                          )}
                         </td>
                         <td className="px-2.5 py-3 text-center text-black dark:text-slate-200">
                           {(page - 1) * limit + idx + 1}
@@ -900,15 +1096,10 @@ export function PesertaDaftarUlangProgramClient({
                         </td>
                         <td className="px-2.5 py-3 text-center whitespace-nowrap">
                           <span
-                            className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                              r.kelengkapanBerkas === "LENGKAP"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                            }`}
+                            title={statusInfo.tooltip}
+                            className={`inline-block rounded-md px-2.5 py-0.5 text-[11px] font-semibold ${statusInfo.badgeClass}`}
                           >
-                            {r.kelengkapanBerkas === "LENGKAP"
-                              ? "Lengkap"
-                              : "Tidak Lengkap"}
+                            {statusInfo.label}
                           </span>
                         </td>
                         <td className="px-2.5 py-3 text-center whitespace-nowrap">
@@ -921,53 +1112,6 @@ export function PesertaDaftarUlangProgramClient({
                           >
                             {r.isSynced ? "Tersimpan" : "Belum Sync"}
                           </span>
-                        </td>
-                        <td className="px-2.5 py-3 text-center whitespace-nowrap">
-                          {canEdit && !isDeleted ? (
-                            <button
-                              type="button"
-                              disabled={updatingStatusId === r.id}
-                              onClick={() =>
-                                setConfirmPenerimaan({
-                                  row: r,
-                                  status:
-                                    penerimaan === "DITERIMA" ||
-                                    penerimaan === "TIDAK_DITERIMA"
-                                      ? penerimaan
-                                      : null,
-                                })
-                              }
-                              className={`inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer ${
-                                penerimaan === "DITERIMA"
-                                  ? "bg-emerald-700 text-white hover:bg-emerald-800"
-                                  : penerimaan === "TIDAK_DITERIMA"
-                                    ? "bg-rose-700 text-white hover:bg-rose-800"
-                                    : "border border-slate-300 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                              }`}
-                            >
-                              {penerimaan === "DITERIMA"
-                                ? "Diterima"
-                                : penerimaan === "TIDAK_DITERIMA"
-                                  ? "Tidak Diterima"
-                                  : "Pilih"}
-                            </button>
-                          ) : (
-                            <span
-                              className={`inline-block rounded-lg px-3 py-1.5 text-[12px] font-semibold ${
-                                penerimaan === "DITERIMA"
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                  : penerimaan === "TIDAK_DITERIMA"
-                                    ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                              }`}
-                            >
-                              {penerimaan === "DITERIMA"
-                                ? "Diterima"
-                                : penerimaan === "TIDAK_DITERIMA"
-                                  ? "Tidak Diterima"
-                                  : "Belum Diputuskan"}
-                            </span>
-                          )}
                         </td>
                         <td className="px-3 py-3 text-center whitespace-nowrap">
                           <div className="inline-flex items-center justify-center gap-1.5">
@@ -1074,61 +1218,81 @@ export function PesertaDaftarUlangProgramClient({
                 </button>
               </div>
 
-              {/* Toggle 5 Berkas di Bagian Atas */}
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-                {BERKAS_ITEMS.map((item) => {
-                  const hasFile = previewTarget.files.some((f) =>
-                    item.apiJenis.includes(f.jenis)
-                  );
-                  const isActive = activeFileType === item.key;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => setActiveFileType(item.key)}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        isActive
-                          ? "bg-blue-800 text-white dark:bg-blue-600"
-                          : hasFile
-                            ? "border border-slate-300 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                            : "border border-dashed border-slate-300 bg-white/50 text-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500"
-                      }`}
-                    >
-                      <span>{item.shortLabel}</span>
-                      {!hasFile && (
-                        <span className="text-[10px] opacity-75">(0)</span>
+              {/* Toggle 5 Berkas + Checkbox Verifikasi Sejajar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {BERKAS_ITEMS.map((item) => {
+                    const hasFile = previewTarget.files.some((f) =>
+                      item.apiJenis.includes(f.jenis)
+                    );
+                    const isChecked = Boolean(
+                      previewTarget.berkasChecklist?.[item.key]
+                    );
+                    const isActive = activeFileType === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => setActiveFileType(item.key)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                          isActive
+                            ? "bg-blue-800 text-white dark:bg-blue-600"
+                            : hasFile
+                              ? "border border-slate-300 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                              : "border border-dashed border-slate-300 bg-white/50 text-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500"
+                        }`}
+                      >
+                        <span>{item.shortLabel}</span>
+                        {isChecked && (
+                          <CheckCircle2
+                            className={`h-3.5 w-3.5 ${
+                              isActive
+                                ? "text-emerald-300"
+                                : "text-emerald-600 dark:text-emerald-400"
+                            }`}
+                          />
+                        )}
+                        {!hasFile && (
+                          <span className="text-[10px] opacity-75">(0)</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {canEdit && (
+                  <label
+                    title={`Tandai berkas ${BERKAS_ITEMS.find((b) => b.key === activeFileType)?.shortLabel} sesuai (otomatis sinkron ke Cek Data)`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-black shadow-2xs transition-colors hover:border-blue-400 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:border-blue-600 cursor-pointer select-none shrink-0"
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={savingQuickCheck}
+                      checked={Boolean(
+                        previewTarget.berkasChecklist?.[activeFileType]
                       )}
-                    </button>
-                  );
-                })}
+                      onChange={(e) =>
+                        void handleToggleQuickChecklist(
+                          previewTarget,
+                          activeFileType,
+                          e.target.checked
+                        )
+                      }
+                      className="h-3.5 w-3.5 rounded accent-blue-700 cursor-pointer"
+                    />
+                    <span>{savingQuickCheck ? "Menyimpan..." : "Sesuai"}</span>
+                  </label>
+                )}
               </div>
 
-              {/* Area Viewer PDF */}
-              <div className="flex-1 bg-slate-100 dark:bg-slate-950 flex flex-col">
+              {/* Area Viewer File */}
+              <div className="flex-1 bg-slate-100 dark:bg-slate-950 flex flex-col overflow-hidden">
                 {activePreviewFile ? (
-                  <>
-                    <div className="flex items-center justify-between border-b border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900">
-                      <span className="truncate font-medium text-black dark:text-slate-200">
-                        {activePreviewFile.namaAsli} (
-                        {formatFileSize(activePreviewFile.ukuran)})
-                      </span>
-                      <a
-                        href={`/api/pelatihan/peserta-daftar-ulang/files/${activePreviewFile.id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline dark:text-blue-400 shrink-0 ml-2"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        Buka Tab Baru
-                      </a>
-                    </div>
-                    <iframe
-                      key={activePreviewFile.id}
-                      src={`/api/pelatihan/peserta-daftar-ulang/files/${activePreviewFile.id}`}
-                      className="w-full flex-1 border-0"
-                      title={activePreviewFile.namaAsli}
-                    />
-                  </>
+                  <FilePreviewViewer
+                    url={`/api/pelatihan/peserta-daftar-ulang/files/${activePreviewFile.id}`}
+                    fileName={activePreviewFile.namaAsli}
+                    fileSizeLabel={formatFileSize(activePreviewFile.ukuran)}
+                  />
                 ) : (
                   <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                     <p className="font-semibold text-slate-700 dark:text-slate-300">
@@ -1151,18 +1315,18 @@ export function PesertaDaftarUlangProgramClient({
         </div>
       </div>
 
-      {/* Modal Cek Data & Checklist Mandiri */}
+      {/* Modal Cek Data, Checklist Mandiri, Preview File & Keputusan Penerimaan */}
       {cekTarget && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-2 sm:p-4 backdrop-blur-[2px]"
         >
-          <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-[92vh] max-h-[94vh] w-full max-w-[96vw] 2xl:max-w-[1440px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
               <div>
                 <h2 className="text-base font-bold text-black dark:text-white">
-                  Cek Data &amp; Verifikasi Berkas Peserta
+                  Cek Data, Preview Berkas &amp; Keputusan Penerimaan
                 </h2>
                 <p className="font-mono text-xs text-blue-700 dark:text-blue-400">
                   NIK: {cekTarget.nik}
@@ -1178,150 +1342,353 @@ export function PesertaDaftarUlangProgramClient({
               </button>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5 text-[13px]">
-              {/* Biodata Rapi */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                    Nama Lengkap
+            <div className="flex-1 overflow-hidden grid grid-cols-1 lg:grid-cols-2">
+              {/* Kolom Kiri: Biodata + Checklist Berkas + Keputusan Penerimaan */}
+              <div className="space-y-4 overflow-y-auto px-6 py-5 text-[13px] border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
+                {/* Biodata Rapi */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                      Nama Lengkap
+                    </div>
+                    <div className="mt-0.5 font-bold text-black dark:text-white">
+                      {cekTarget.nama}
+                    </div>
                   </div>
-                  <div className="mt-0.5 font-bold text-black dark:text-white">
-                    {cekTarget.nama}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                      NIK
+                    </div>
+                    <div className="mt-0.5 font-mono font-semibold text-black dark:text-white">
+                      {cekTarget.nik}
+                    </div>
                   </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                    NIK
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                      Tempat, Tanggal Lahir
+                    </div>
+                    <div className="mt-0.5 font-medium text-black dark:text-white">
+                      {cekTarget.tempatLahir}, {cekTarget.tanggalLahir}
+                    </div>
                   </div>
-                  <div className="mt-0.5 font-mono font-semibold text-black dark:text-white">
-                    {cekTarget.nik}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                      Jenis Kelamin &amp; Pendidikan
+                    </div>
+                    <div className="mt-0.5 font-medium text-black dark:text-white">
+                      {cekTarget.jenisKelamin} &bull;{" "}
+                      {cekTarget.pendidikanTerakhir}
+                    </div>
                   </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                    Tempat, Tanggal Lahir
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                      WhatsApp / Kontak Darurat
+                    </div>
+                    <div className="mt-0.5 font-medium text-black dark:text-white">
+                      {formatPhone08(cekTarget.noWhatsapp)} /{" "}
+                      {formatPhone08(cekTarget.noDarurat)}
+                    </div>
                   </div>
-                  <div className="mt-0.5 font-medium text-black dark:text-white">
-                    {cekTarget.tempatLahir}, {cekTarget.tanggalLahir}
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                      Email
+                    </div>
+                    <div className="mt-0.5 font-medium text-black dark:text-white">
+                      {cekTarget.email}
+                    </div>
                   </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                    Jenis Kelamin &amp; Pendidikan
-                  </div>
-                  <div className="mt-0.5 font-medium text-black dark:text-white">
-                    {cekTarget.jenisKelamin} &bull;{" "}
-                    {cekTarget.pendidikanTerakhir}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                    WhatsApp / Kontak Darurat
-                  </div>
-                  <div className="mt-0.5 font-medium text-black dark:text-white">
-                    {formatPhone08(cekTarget.noWhatsapp)} /{" "}
-                    {formatPhone08(cekTarget.noDarurat)}
-                  </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                    Email
-                  </div>
-                  <div className="mt-0.5 font-medium text-black dark:text-white">
-                    {cekTarget.email}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
-                  Alamat KTP &amp; Wilayah
-                </div>
-                <div className="mt-1 font-medium text-black dark:text-white">
-                  {cekTarget.alamatKtp}
-                </div>
-                <div className="mt-1 text-xs text-slate-700 dark:text-slate-300">
-                  Kel. {cekTarget.kelurahanNama}, Kec.{" "}
-                  {cekTarget.kecamatanNama}, {cekTarget.kabupatenNama},{" "}
-                  {cekTarget.provinsiNama}
-                </div>
-              </div>
-
-              {/* Checklist Mandiri Berkas */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2.5 dark:border-slate-800">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs font-bold uppercase tracking-wide text-black dark:text-white">
-                    Checklist Verifikasi Berkas Mandiri
-                  </div>
-                  <span className="text-[11px] text-black/60 dark:text-slate-400">
-                    Centang jika isi berkas benar &amp; sesuai
-                  </span>
                 </div>
 
-                <div className="space-y-2">
-                  {BERKAS_ITEMS.map((item) => {
-                    const isAsesmen = item.key === "assesmen";
-                    const isRequired = isAsesmen
-                      ? paket.membutuhkanAssesment && paket.assesmentWajib
-                      : true;
-                    const uploadedFile = cekTarget.files.find((f) =>
-                      item.apiJenis.includes(f.jenis)
-                    );
+                <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-[11px] font-bold uppercase text-slate-700 dark:text-slate-300">
+                    Alamat KTP &amp; Wilayah
+                  </div>
+                  <div className="mt-1 font-medium text-black dark:text-white">
+                    {cekTarget.alamatKtp}
+                  </div>
+                  <div className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                    Kel. {cekTarget.kelurahanNama}, Kec.{" "}
+                    {cekTarget.kecamatanNama}, {cekTarget.kabupatenNama},{" "}
+                    {cekTarget.provinsiNama}
+                  </div>
+                </div>
 
-                    return (
-                      <div
-                        key={item.key}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950/60"
+                {/* Checklist Mandiri Berkas */}
+                <div className="rounded-xl border border-slate-200 p-4 space-y-2.5 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold uppercase tracking-wide text-black dark:text-white">
+                        Checklist Verifikasi Berkas Mandiri
+                      </div>
+                      <span className="text-[11px] text-slate-700 dark:text-slate-300">
+                        Centang jika isi berkas benar &amp; sesuai
+                      </span>
+                    </div>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allChecked = BERKAS_ITEMS.every((b) =>
+                            Boolean(draftChecklist[b.key])
+                          );
+                          const nextVal = !allChecked;
+                          setDraftChecklist({
+                            ktp: nextVal,
+                            ijazah: nextVal,
+                            assesmen: nextVal,
+                            formulirPendaftaran: nextVal,
+                            screenshotInstagram: nextVal,
+                          });
+                        }}
+                        className="rounded-lg border border-blue-700 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 transition-colors hover:bg-blue-50 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-blue-950/60 cursor-pointer"
                       >
-                        <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-[200px]">
-                          <input
-                            type="checkbox"
-                            disabled={!canEdit}
-                            checked={Boolean(draftChecklist[item.key])}
-                            onChange={(e) =>
-                              setDraftChecklist((prev) => ({
-                                ...prev,
-                                [item.key]: e.target.checked,
-                              }))
-                            }
-                            className="h-4 w-4 rounded accent-blue-700 cursor-pointer"
-                          />
-                          <div>
-                            <div className="text-xs font-bold text-black dark:text-white">
-                              {item.fullLabel}{" "}
-                              <span
-                                className={`ml-1 text-[10px] font-semibold ${
-                                  isRequired
-                                    ? "text-rose-600 dark:text-rose-400"
-                                    : "text-slate-500"
+                        {BERKAS_ITEMS.every((b) =>
+                          Boolean(draftChecklist[b.key])
+                        )
+                          ? "Batal Centang Semua"
+                          : "Centang Semua"}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    {BERKAS_ITEMS.map((item) => {
+                      const isAsesmen = item.key === "assesmen";
+                      const isRequired = isAsesmen
+                        ? paket.membutuhkanAssesment && paket.assesmentWajib
+                        : true;
+                      const uploadedFile = cekTarget.files.find((f) =>
+                        item.apiJenis.includes(f.jenis)
+                      );
+                      const isPreviewing = cekActiveFileType === item.key;
+
+                      return (
+                        <div
+                          key={item.key}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2.5 transition-colors ${
+                            isPreviewing
+                              ? "border-blue-400 bg-blue-50/60 dark:border-blue-700 dark:bg-blue-950/30"
+                              : "border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950/60"
+                          }`}
+                        >
+                          <label className="flex items-center gap-2.5 cursor-pointer flex-1 min-w-[180px]">
+                            <input
+                              type="checkbox"
+                              disabled={!canEdit}
+                              checked={Boolean(draftChecklist[item.key])}
+                              onChange={(e) =>
+                                setDraftChecklist((prev) => ({
+                                  ...prev,
+                                  [item.key]: e.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4 rounded accent-blue-700 cursor-pointer"
+                            />
+                            <div>
+                              <div className="text-xs font-bold text-black dark:text-white">
+                                {item.fullLabel}{" "}
+                                <span
+                                  className={`ml-1 text-[10px] font-semibold ${
+                                    isRequired
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : "text-slate-500"
+                                  }`}
+                                >
+                                  ({isRequired ? "Wajib" : "Opsional"})
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-black/60 dark:text-slate-400">
+                                {uploadedFile
+                                  ? `${uploadedFile.namaAsli} (${formatFileSize(uploadedFile.ukuran)})`
+                                  : "Belum ada file diunggah"}
+                              </div>
+                            </div>
+                          </label>
+
+                          {uploadedFile && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setCekActiveFileType(item.key)}
+                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                  isPreviewing
+                                    ? "bg-blue-800 text-white dark:bg-blue-600"
+                                    : "border border-slate-300 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                                 }`}
                               >
-                                ({isRequired ? "Wajib" : "Opsional"})
-                              </span>
+                                <Eye className="h-3 w-3" />
+                                Preview
+                              </button>
+                              <a
+                                href={`/api/pelatihan/peserta-daftar-ulang/files/${uploadedFile.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-lg border border-blue-700 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300"
+                              >
+                                <IconDownloadFill className="h-3 w-3" />
+                                Buka
+                              </a>
                             </div>
-                            <div className="text-[11px] text-black/60 dark:text-slate-400">
-                              {uploadedFile
-                                ? `${uploadedFile.namaAsli} (${formatFileSize(uploadedFile.ukuran)})`
-                                : "Belum ada file diunggah"}
-                            </div>
-                          </div>
-                        </label>
-
-                        {uploadedFile && (
-                          <a
-                            href={`/api/pelatihan/peserta-daftar-ulang/files/${uploadedFile.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-lg border border-blue-700 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-50 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-300"
-                          >
-                            <IconDownloadFill className="h-3 w-3" />
-                            Buka PDF
-                          </a>
-                        )}
-                      </div>
-                    );
-                  })}
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
+
+                {/* Keputusan Penerimaan */}
+                <div className="rounded-xl border border-slate-200 p-4 space-y-3 dark:border-slate-800">
+                  <div>
+                    <div className="text-xs font-bold uppercase tracking-wide text-black dark:text-white">
+                      Keputusan Penerimaan Peserta
+                    </div>
+                    <span className="text-[11px] text-slate-700 dark:text-slate-300">
+                      Tentukan status kelulusan / penerimaan peserta
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() =>
+                        setDraftStatusPenerimaan("BELUM_DIPUTUSKAN")
+                      }
+                      className={`rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 ${
+                        draftStatusPenerimaan === "BELUM_DIPUTUSKAN"
+                          ? "border-slate-700 bg-slate-800 text-white dark:border-slate-300 dark:bg-slate-200 dark:text-slate-900"
+                          : "border-slate-300 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      }`}
+                    >
+                      Belum Diputuskan
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => setDraftStatusPenerimaan("DITERIMA")}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 ${
+                        draftStatusPenerimaan === "DITERIMA"
+                          ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
+                          : "border-emerald-300 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                      }`}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Diterima
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canEdit}
+                      onClick={() => setDraftStatusPenerimaan("TIDAK_DITERIMA")}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 ${
+                        draftStatusPenerimaan === "TIDAK_DITERIMA"
+                          ? "border-rose-700 bg-rose-700 text-white shadow-sm"
+                          : "border-rose-300 bg-rose-50/70 text-rose-800 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+                      }`}
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Ditolak
+                    </button>
+                  </div>
+
+                  {draftStatusPenerimaan === "TIDAK_DITERIMA" && (
+                    <div className="pt-1">
+                      <label className="mb-1.5 block text-xs font-bold text-rose-800 dark:text-rose-300">
+                        Alasan Ditolak
+                      </label>
+                      <textarea
+                        rows={3}
+                        disabled={!canEdit}
+                        value={draftAlasanDitolak}
+                        onChange={(e) => setDraftAlasanDitolak(e.target.value)}
+                        placeholder="Tuliskan alasan penolakan peserta (mis. berkas KTP buram, usia tidak memenuhi syarat, dll.)..."
+                        className="w-full rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs text-black outline-none placeholder:text-slate-400 focus:border-rose-600 focus:ring-2 focus:ring-rose-500/20 dark:border-rose-800 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Kolom Kanan: Preview File Langsung */}
+              <div className="flex flex-col bg-slate-100 dark:bg-slate-950 min-h-[380px] lg:min-h-0 overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {BERKAS_ITEMS.map((item) => {
+                      const hasFile = cekTarget.files.some((f) =>
+                        item.apiJenis.includes(f.jenis)
+                      );
+                      const isActive = cekActiveFileType === item.key;
+                      const isChecked = Boolean(draftChecklist[item.key]);
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setCekActiveFileType(item.key)}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                            isActive
+                              ? "bg-blue-800 text-white dark:bg-blue-600"
+                              : hasFile
+                                ? "border border-slate-300 bg-white text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                : "border border-dashed border-slate-300 bg-white/50 text-slate-400 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500"
+                          }`}
+                        >
+                          <span>{item.shortLabel}</span>
+                          {isChecked && (
+                            <CheckCircle2
+                              className={`h-3.5 w-3.5 ${
+                                isActive
+                                  ? "text-emerald-300"
+                                  : "text-emerald-600 dark:text-emerald-400"
+                              }`}
+                            />
+                          )}
+                          {!hasFile && (
+                            <span className="text-[10px] opacity-75">(0)</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {canEdit && (
+                    <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-black shadow-2xs transition-colors hover:border-blue-400 hover:bg-blue-50/60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:border-blue-600 cursor-pointer select-none shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(draftChecklist[cekActiveFileType])}
+                        onChange={(e) =>
+                          setDraftChecklist((prev) => ({
+                            ...prev,
+                            [cekActiveFileType]: e.target.checked,
+                          }))
+                        }
+                        className="h-3.5 w-3.5 rounded accent-blue-700 cursor-pointer"
+                      />
+                      <span>Sesuai</span>
+                    </label>
+                  )}
+                </div>
+
+                {activeCekPreviewFile ? (
+                  <FilePreviewViewer
+                    url={`/api/pelatihan/peserta-daftar-ulang/files/${activeCekPreviewFile.id}`}
+                    fileName={activeCekPreviewFile.namaAsli}
+                    fileSizeLabel={formatFileSize(activeCekPreviewFile.ukuran)}
+                  />
+                ) : (
+                  <div className="flex flex-1 flex-col items-center justify-center p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                    <p className="font-semibold text-slate-700 dark:text-slate-300">
+                      Berkas{" "}
+                      {
+                        BERKAS_ITEMS.find((b) => b.key === cekActiveFileType)
+                          ?.shortLabel
+                      }{" "}
+                      belum tersedia
+                    </p>
+                    <p className="mt-1">
+                      Peserta belum mengunggah berkas ini atau pilih tab berkas
+                      lain di atas.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1337,10 +1704,10 @@ export function PesertaDaftarUlangProgramClient({
                 <button
                   type="button"
                   disabled={savingChecklist}
-                  onClick={() => void handleSaveChecklist()}
+                  onClick={() => void handleSaveCekData()}
                   className="rounded-lg bg-blue-800 px-4 py-2 text-[13px] font-semibold text-white hover:bg-blue-900 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
                 >
-                  {savingChecklist ? "Menyimpan..." : "Simpan Verifikasi Berkas"}
+                  {savingChecklist ? "Menyimpan..." : "Simpan Verifikasi"}
                 </button>
               )}
             </div>
@@ -1374,6 +1741,8 @@ export function PesertaDaftarUlangProgramClient({
                 onClick={() => {
                   setTokenModalOpen(false);
                   setRetrySisnakerAfterToken(false);
+                  setTokenError(null);
+                  setShowToken(false);
                 }}
                 aria-label="Tutup modal"
                 className="rounded-lg p-1.5 text-black hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
@@ -1383,21 +1752,54 @@ export function PesertaDaftarUlangProgramClient({
             </div>
 
             <form onSubmit={handleSaveToken} className="p-6 space-y-4">
+              {tokenError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                  {tokenError}
+                </div>
+              )}
+
               <div>
                 <label className="mb-1.5 block text-xs font-bold text-black dark:text-white">
-                  Tempel Bearer Token Baru
+                  Bearer Token
                 </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzUxMiJ9..."
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-xs text-black outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-                />
-                <p className="mt-1 text-[11px] text-black/60 dark:text-slate-400">
-                  Boleh menempelkan langsung dengan atau tanpa awalan{" "}
-                  <code>Bearer </code>.
+                <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950">
+                  <span className="shrink-0 select-none border-r border-slate-300 bg-slate-100 px-3 py-2.5 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                    Bearer
+                  </span>
+                  <input
+                    type={showToken ? "text" : "password"}
+                    required
+                    value={tokenInput}
+                    onChange={(e) => {
+                      setTokenInput(e.target.value);
+                      if (tokenError) setTokenError(null);
+                    }}
+                    placeholder="Masukkan Token..."
+                    className="min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-xs text-black outline-none placeholder:text-slate-400 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowToken((v) => !v)}
+                    title={showToken ? "Sembunyikan token" : "Lihat token"}
+                    className="shrink-0 px-2.5 py-2.5 text-slate-700 hover:bg-slate-100 hover:text-black dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {showToken ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePasteToken()}
+                    title="Tempel token dari clipboard"
+                    className="shrink-0 border-l border-slate-200 px-2.5 py-2.5 text-slate-700 hover:bg-slate-100 hover:text-black dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <ClipboardPaste className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
+                  Cukup tempel token tanpa awalan <code>Bearer</code>.
                 </p>
               </div>
 
@@ -1407,6 +1809,7 @@ export function PesertaDaftarUlangProgramClient({
                   onClick={() => {
                     setTokenModalOpen(false);
                     setRetrySisnakerAfterToken(false);
+                    setTokenError(null);
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                 >
@@ -1420,131 +1823,11 @@ export function PesertaDaftarUlangProgramClient({
                   {savingToken
                     ? "Menyimpan..."
                     : retrySisnakerAfterToken
-                      ? "Simpan & Sinkron Ulang"
+                      ? "Sinkronkan"
                       : "Simpan Token"}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Keputusan & Konfirmasi Penerimaan Peserta */}
-      {confirmPenerimaan && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <div>
-                <h3 className="text-base font-bold text-black dark:text-white">
-                  Keputusan Penerimaan Peserta
-                </h3>
-                <p className="mt-0.5 text-xs text-black/60 dark:text-slate-400">
-                  Klik salah satu pilihan di bawah untuk langsung menyimpan.
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={updatingStatusId === confirmPenerimaan.row.id}
-                onClick={() => setConfirmPenerimaan(null)}
-                aria-label="Tutup modal"
-                className="rounded-lg p-1.5 text-black transition-colors hover:bg-slate-100 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <IconCloseFill className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div className="rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-950/50 space-y-2">
-                <div>
-                  <div className="text-sm font-bold text-black dark:text-white">
-                    {confirmPenerimaan.row.nama}
-                  </div>
-                  <div className="mt-0.5 font-mono text-xs text-slate-700 dark:text-slate-300">
-                    NIK: {confirmPenerimaan.row.nik}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                      confirmPenerimaan.row.kelengkapanBerkas === "LENGKAP"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                    }`}
-                  >
-                    Berkas:{" "}
-                    {confirmPenerimaan.row.kelengkapanBerkas === "LENGKAP"
-                      ? "Lengkap"
-                      : "Tidak Lengkap"}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                      confirmPenerimaan.row.terverifikasiSisnaker
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                    }`}
-                  >
-                    SISNAKER:{" "}
-                    {confirmPenerimaan.row.terverifikasiSisnaker
-                      ? "Terverifikasi"
-                      : "Belum"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={updatingStatusId === confirmPenerimaan.row.id}
-                  onClick={async () => {
-                    const target = confirmPenerimaan;
-                    await handleSetPenerimaan(target.row, "DITERIMA");
-                    setConfirmPenerimaan(null);
-                  }}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-xl border p-4 text-center transition-all cursor-pointer disabled:opacity-50 ${
-                    confirmPenerimaan.status === "DITERIMA"
-                      ? "border-emerald-700 bg-emerald-700 text-white shadow-sm"
-                      : "border-emerald-200 bg-emerald-50/60 text-emerald-800 hover:border-emerald-600 hover:bg-emerald-700 hover:text-white dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-700 dark:hover:text-white"
-                  }`}
-                >
-                  <CheckCircle2 className="h-6 w-6" />
-                  <div>
-                    <div className="text-[13.5px] font-bold">Diterima</div>
-                    <div className="text-[11px] opacity-85">
-                      Lulus &amp; diterima
-                    </div>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={updatingStatusId === confirmPenerimaan.row.id}
-                  onClick={async () => {
-                    const target = confirmPenerimaan;
-                    await handleSetPenerimaan(target.row, "TIDAK_DITERIMA");
-                    setConfirmPenerimaan(null);
-                  }}
-                  className={`flex flex-col items-center justify-center gap-2 rounded-xl border p-4 text-center transition-all cursor-pointer disabled:opacity-50 ${
-                    confirmPenerimaan.status === "TIDAK_DITERIMA"
-                      ? "border-rose-700 bg-rose-700 text-white shadow-sm"
-                      : "border-rose-200 bg-rose-50/60 text-rose-800 hover:border-rose-600 hover:bg-rose-700 hover:text-white dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-700 dark:hover:text-white"
-                  }`}
-                >
-                  <XCircle className="h-6 w-6" />
-                  <div>
-                    <div className="text-[13.5px] font-bold">
-                      Tidak Diterima
-                    </div>
-                    <div className="text-[11px] opacity-85">
-                      Dinyatakan gugur
-                    </div>
-                  </div>
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

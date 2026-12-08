@@ -6,6 +6,7 @@ import { UnitsModal, type SkkniUnitItem } from "@/components/skkni/UnitsModal";
 import { SkkniActionModal } from "@/components/skkni/SkkniActionModal";
 import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { useToast } from "@/components/providers/ToastProvider";
 import {
   IconDownloadFill,
@@ -53,6 +54,13 @@ export function SkkniClient({ userRole }: SkkniClientProps) {
   const { showToast } = useToast();
 
   const [docs, setDocs] = useState<SkkniRecord[]>([]);
+
+  const { sort, toggleSort, sortedItems } = useTableSort(docs, {
+    numberKepmen: (d) => d.numberKepmen,
+    sector: (d) => d.sector,
+    availability: (d) => (d.availability === "applied" ? "Berlaku" : "Dicabut"),
+    notes: (d) => d.notes,
+  });
   const [stats, setStats] = useState<SkkniStats>({
     totalDokumen: 0,
     totalUnitKerja: 0,
@@ -439,12 +447,34 @@ export function SkkniClient({ userRole }: SkkniClientProps) {
             <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[14px] font-bold text-black dark:text-white">
               <tr>
                 <th className="px-3 py-3.5 text-center w-14">No</th>
-                <th className="px-4 py-3.5 text-center w-52">
-                  Nomor &amp; Tahun SKKNI
-                </th>
-                <th className="px-4 py-3.5 text-center">Judul</th>
-                <th className="px-3 py-3.5 text-center w-28">Status</th>
-                <th className="px-4 py-3.5 text-center w-44">Keterangan</th>
+                <SortableTh
+                  label="Nomor & Tahun SKKNI"
+                  sortKey="numberKepmen"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-52"
+                />
+                <SortableTh
+                  label="Judul"
+                  sortKey="sector"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5"
+                />
+                <SortableTh
+                  label="Status"
+                  sortKey="availability"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-3 py-3.5 w-28"
+                />
+                <SortableTh
+                  label="Keterangan"
+                  sortKey="notes"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-44"
+                />
                 <th className="px-3 py-3.5 text-center w-44">
                   Daftar Unit Kompetensi
                 </th>
@@ -484,7 +514,7 @@ export function SkkniClient({ userRole }: SkkniClientProps) {
                   </td>
                 </tr>
               ) : (
-                docs.map((doc, idx) => {
+                sortedItems.map((doc, idx) => {
                   const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
                   const isApplied = doc.availability === "applied";
                   const busy = rowBusyId === doc.id;

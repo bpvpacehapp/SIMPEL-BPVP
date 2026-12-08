@@ -9,6 +9,7 @@ import {
   IconRefreshFill,
 } from "@/components/icons/FilledIcons";
 import { useToast } from "@/components/providers/ToastProvider";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
 import { toRoman } from "@/lib/training-schedule";
 
@@ -45,7 +46,7 @@ interface PesertaDaftarUlangPaketClientProps {
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("id-ID", {
-      day: "2-digit",
+      day: "numeric",
       month: "short",
       year: "numeric",
     });
@@ -63,6 +64,16 @@ export function PesertaDaftarUlangPaketClient({
   const router = useRouter();
   const { showToast } = useToast();
   const [syncingAll, setSyncingAll] = useState(false);
+
+  const { sort, toggleSort, sortedItems: sortedPrograms } = useTableSort(
+    programs,
+    {
+      judul: (lp) => `${lp.title} ${lp.kelas}`,
+      lokasi: (lp) => lp.lokasiNama,
+      mulai: (lp) => lp.tglMulaiPelatihan,
+      peserta: (lp) => lp.totalSyncedPeserta,
+    }
+  );
 
   const handleSyncAll = async () => {
     setSyncingAll(true);
@@ -159,18 +170,34 @@ export function PesertaDaftarUlangPaketClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 min-w-[220px]">
-                  Judul Program
-                </th>
-                <th className="w-44 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Lokasi
-                </th>
-                <th className="w-36 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Mulai Pelatihan
-                </th>
-                <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Tersimpan Lokal
-                </th>
+                <SortableTh
+                  label="Judul Program"
+                  sortKey="judul"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[220px]"
+                />
+                <SortableTh
+                  label="Lokasi"
+                  sortKey="lokasi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-44 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Mulai Pelatihan"
+                  sortKey="mulai"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-36 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Tersimpan Lokal"
+                  sortKey="peserta"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-40 px-3 py-3.5"
+                />
                 <th className="w-32 border-b border-slate-200 px-4 py-3.5 dark:border-slate-700">
                   Aksi
                 </th>
@@ -187,7 +214,7 @@ export function PesertaDaftarUlangPaketClient({
                   </td>
                 </tr>
               ) : (
-                programs.map((lp, idx) => (
+                sortedPrograms.map((lp, idx) => (
                   <tr
                     key={lp.id}
                     className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40 dark:odd:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"

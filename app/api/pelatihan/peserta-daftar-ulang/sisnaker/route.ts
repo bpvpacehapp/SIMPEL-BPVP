@@ -263,37 +263,106 @@ export async function POST(req: NextRequest) {
     }
 
     const kemnakerUrl = `https://api.kemnaker.go.id/pelatihan/v1/trainings/${encodeURIComponent(trainingId)}/trainees`;
-    const kemnakerRes = await fetch(kemnakerUrl, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${bearerToken}`,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000),
-    });
+    let kemnakerRes: Response;
+    try {
+      kemnakerRes = await fetch(kemnakerUrl, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (fetchError) {
+      const errName = fetchError instanceof Error ? fetchError.name : "";
+      const errMsg = fetchError instanceof Error ? fetchError.message : "";
+      if (errName === "TimeoutError" || errName === "AbortError") {
+        return NextResponse.json(
+          {
+            errorCode: "TIMEOUT",
+            message:
+              "Koneksi ke server SISNAKER Kemnaker timeout. Periksa koneksi internet atau coba beberapa saat lagi.",
+          },
+          { status: 504 }
+        );
+      }
+      return NextResponse.json(
+        {
+          errorCode: "SERVER_UNREACHABLE",
+          message: `Server SISNAKER Kemnaker sedang down atau tidak dapat dijangkau${errMsg ? ` (${errMsg})` : ""}.`,
+        },
+        { status: 503 }
+      );
+    }
 
     if (kemnakerRes.status === 401 || kemnakerRes.status === 403) {
       return NextResponse.json(
         {
           needsToken: true,
+          errorCode: "TOKEN_EXPIRED",
           message:
-            "Kode autentikasi Bearer SISNAKER telah expired atau salah. Silakan masukkan token baru.",
+            "Token Bearer SISNAKER telah expired, salah, atau tidak memiliki akses. Silakan masukkan token baru.",
         },
         { status: 401 }
+      );
+    }
+
+    if (kemnakerRes.status === 404) {
+      return NextResponse.json(
+        {
+          errorCode: "NOT_FOUND",
+          message:
+            "ID Training tidak ditemukan di server SISNAKER Kemnaker (HTTP 404). Periksa kembali ID Training SISNAKER pada program ini.",
+        },
+        { status: 404 }
+      );
+    }
+
+    if (kemnakerRes.status === 429) {
+      return NextResponse.json(
+        {
+          errorCode: "RATE_LIMIT",
+          message:
+            "Terlalu banyak permintaan ke server SISNAKER Kemnaker (HTTP 429). Silakan tunggu sebentar lalu coba lagi.",
+        },
+        { status: 429 }
+      );
+    }
+
+    if (kemnakerRes.status >= 500) {
+      return NextResponse.json(
+        {
+          errorCode: "SERVER_DOWN",
+          message: `Server SISNAKER Kemnaker sedang mengalami gangguan atau maintenance (HTTP ${kemnakerRes.status}). Silakan coba lagi nanti.`,
+        },
+        { status: 502 }
       );
     }
 
     if (!kemnakerRes.ok) {
       return NextResponse.json(
         {
+          errorCode: "KEMNAKER_ERROR",
           message: `API Kemnaker mengembalikan status HTTP ${kemnakerRes.status}. Periksa kembali ID Training SISNAKER.`,
         },
         { status: 502 }
       );
     }
 
-    const kemnakerJson = (await kemnakerRes.json()) as unknown;
+    let kemnakerJson: unknown;
+    try {
+      kemnakerJson = (await kemnakerRes.json()) as unknown;
+    } catch {
+      return NextResponse.json(
+        {
+          errorCode: "INVALID_RESPONSE",
+          message:
+            "Respon dari server SISNAKER Kemnaker tidak valid (bukan JSON). Server kemungkinan sedang bermasalah.",
+        },
+        { status: 502 }
+      );
+    }
     const { nikSet, emailSet, totalTrainees } =
       extractNikAndEmailsFromPayload(kemnakerJson);
 

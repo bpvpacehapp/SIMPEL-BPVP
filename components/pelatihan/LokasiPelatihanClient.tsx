@@ -9,6 +9,7 @@ import {
   IconTrashFill,
 } from "@/components/icons/FilledIcons";
 import { PaginationBar } from "@/components/ui/PaginationBar";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/components/providers/ToastProvider";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
@@ -47,6 +48,16 @@ export function LokasiPelatihanClient({
   );
   const [deleting, setDeleting] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+
+  const { sort, toggleSort, sortedItems: sortedRows } = useTableSort(rows, {
+    nama: (r) => r.namaLokasi,
+    wilayah: (r) => `${r.kabupatenNama}, ${r.provinsiNama}`,
+    alamat: (r) => r.alamatLengkap || "",
+    koordinat: (r) =>
+      r.latitude !== null && r.longitude !== null
+        ? `${r.latitude},${r.longitude}`
+        : "",
+  });
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -250,18 +261,34 @@ export function LokasiPelatihanClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 min-w-[200px]">
-                  Nama Lokasi
-                </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 min-w-[200px]">
-                  Provinsi &amp; Kabupaten
-                </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 min-w-[220px]">
-                  Alamat Lengkap
-                </th>
-                <th className="w-44 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Koordinat
-                </th>
+                <SortableTh
+                  label="Nama Lokasi"
+                  sortKey="nama"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[200px]"
+                />
+                <SortableTh
+                  label="Provinsi & Kabupaten"
+                  sortKey="wilayah"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[200px]"
+                />
+                <SortableTh
+                  label="Alamat Lengkap"
+                  sortKey="alamat"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[220px]"
+                />
+                <SortableTh
+                  label="Koordinat"
+                  sortKey="koordinat"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-44 px-3 py-3.5"
+                />
                 <th className="w-44 border-b border-slate-200 px-4 py-3.5 dark:border-slate-700">
                   Aksi
                 </th>
@@ -288,7 +315,7 @@ export function LokasiPelatihanClient({
                   </td>
                 </tr>
               ) : (
-                rows.map((row, idx) => {
+                sortedRows.map((row, idx) => {
                   const isDeleted = Boolean(row.deletedAt);
                   const rowNumber = (page - 1) * PAGE_SIZE + idx + 1;
 

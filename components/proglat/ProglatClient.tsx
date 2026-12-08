@@ -6,6 +6,7 @@ import type { Role } from "@prisma/client";
 import { ProglatAddModal } from "@/components/proglat/ProglatAddModal";
 import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { useToast } from "@/components/providers/ToastProvider";
 import {
   formatPublishDate,
@@ -66,6 +67,16 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
   const { showToast } = useToast();
 
   const [programs, setPrograms] = useState<ProglatRecord[]>([]);
+
+  const { sort, toggleSort, sortedItems } = useTableSort(programs, {
+    code: (p) => p.code,
+    title: (p) => p.title,
+    type: (p) => p.type,
+    version: (p) => p.version,
+    publishedAt: (p) => (p.publishedAt ? new Date(p.publishedAt) : null),
+    totalModules: (p) => p.totalModules,
+    totalDuration: (p) => p.totalDuration,
+  });
   const [stats, setStats] = useState<ProglatStats>({
     totalProgram: 0,
     totalTopics: 0,
@@ -457,27 +468,55 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
                 <th className="w-12 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
                   No
                 </th>
-                <th className="w-40 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Kode Program
-                </th>
-                <th className="border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Judul Program
-                </th>
-                <th className="w-24 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Tipe
-                </th>
-                <th className="w-20 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Versi
-                </th>
-                <th className="w-36 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Tanggal Publish
-                </th>
-                <th className="w-24 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Modul
-                </th>
-                <th className="w-28 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
-                  Durasi
-                </th>
+                <SortableTh
+                  label="Kode Program"
+                  sortKey="code"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-40 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Judul Program"
+                  sortKey="title"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Tipe"
+                  sortKey="type"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-24 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Versi"
+                  sortKey="version"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-20 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Tanggal Publish"
+                  sortKey="publishedAt"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-36 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Modul"
+                  sortKey="totalModules"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-24 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Durasi"
+                  sortKey="totalDuration"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-28 px-3 py-3.5"
+                />
                 <th className="w-56 border-b border-slate-200 px-3 py-3.5 text-center dark:border-slate-700">
                   Aksi
                 </th>
@@ -505,7 +544,7 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
                   </td>
                 </tr>
               ) : (
-                programs.map((prog, idx) => {
+                sortedItems.map((prog, idx) => {
                   const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
                   const isDeleted = Boolean(prog.deletedAt);
                   return (

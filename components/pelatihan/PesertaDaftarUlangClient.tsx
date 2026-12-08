@@ -7,6 +7,7 @@ import {
   IconSearchFill,
 } from "@/components/icons/FilledIcons";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { toRoman } from "@/lib/training-schedule";
 
 export interface DaftarUlangPaketRow {
@@ -32,7 +33,7 @@ interface PesertaDaftarUlangClientProps {
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("id-ID", {
-      day: "2-digit",
+      day: "numeric",
       month: "short",
       year: "numeric",
     });
@@ -79,6 +80,18 @@ export function PesertaDaftarUlangClient({
       return true;
     });
   }, [pakets, search, tahunFilter, jenisFilter]);
+
+  const { sort, toggleSort, sortedItems: sortedPakets } = useTableSort(
+    filtered,
+    {
+      jenis: (p) => p.jenisPelatihanNama,
+      batch: (p) => p.batch,
+      tahun: (p) => p.tahun,
+      daftarUlang: (p) => p.tglMulaiDaftarUlang,
+      programs: (p) => p.totalPrograms,
+      peserta: (p) => p.totalSyncedPeserta,
+    }
+  );
 
   return (
     <div className="space-y-6">
@@ -144,24 +157,49 @@ export function PesertaDaftarUlangClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 text-left dark:border-slate-700 min-w-[200px]">
-                  Jenis Pelatihan
-                </th>
-                <th className="w-28 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Batch
-                </th>
-                <th className="w-24 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Tahun
-                </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 dark:border-slate-700 min-w-[210px]">
-                  Periode Daftar Ulang
-                </th>
-                <th className="w-32 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Program
-                </th>
-                <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Tersimpan Lokal
-                </th>
+                <SortableTh
+                  label="Jenis Pelatihan"
+                  sortKey="jenis"
+                  sort={sort}
+                  onSort={toggleSort}
+                  align="left"
+                  className="px-4 py-3.5 min-w-[200px]"
+                />
+                <SortableTh
+                  label="Batch"
+                  sortKey="batch"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-28 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Tahun"
+                  sortKey="tahun"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-24 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Periode Daftar Ulang"
+                  sortKey="daftarUlang"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 min-w-[210px]"
+                />
+                <SortableTh
+                  label="Program"
+                  sortKey="programs"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-32 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Tersimpan Lokal"
+                  sortKey="peserta"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-40 px-3 py-3.5"
+                />
                 <th className="w-32 border-b border-slate-200 px-4 py-3.5 dark:border-slate-700">
                   Aksi
                 </th>
@@ -178,7 +216,7 @@ export function PesertaDaftarUlangClient({
                   </td>
                 </tr>
               ) : (
-                filtered.map((p, idx) => (
+                sortedPakets.map((p, idx) => (
                   <tr
                     key={p.id}
                     className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40 dark:odd:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"

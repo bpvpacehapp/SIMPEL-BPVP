@@ -49,7 +49,7 @@ export function formatDateOnlyId(input?: string | Date | null): string {
   const [y, m, d] = dateOnly.split("-").map(Number);
   const utc = new Date(Date.UTC(y, m - 1, d));
   return utc.toLocaleDateString("id-ID", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     timeZone: "UTC",

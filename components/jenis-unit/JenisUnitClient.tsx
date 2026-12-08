@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Role } from "@prisma/client";
 import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { useToast } from "@/components/providers/ToastProvider";
 import {
   IconCheckCircleFill,
@@ -88,6 +89,10 @@ export function JenisUnitClient({ userRole }: JenisUnitClientProps) {
   const { showToast } = useToast();
 
   const [rows, setRows] = useState<JenisUnitRecord[]>([]);
+
+  const { sort, toggleSort, sortedItems } = useTableSort(rows, {
+    jenisUnit: (r) => r.jenisUnit,
+  });
   const [localPrograms, setLocalPrograms] = useState<LocalProgramOption[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -398,9 +403,13 @@ export function JenisUnitClient({ userRole }: JenisUnitClientProps) {
                 <th className="w-16 border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
-                  Jenis Unit
-                </th>
+                <SortableTh
+                  label="Jenis Unit"
+                  sortKey="jenisUnit"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5"
+                />
                 {canEdit && (
                   <th className="w-48 border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
                     Aksi
@@ -428,7 +437,7 @@ export function JenisUnitClient({ userRole }: JenisUnitClientProps) {
                   </td>
                 </tr>
               ) : (
-                rows.map((row, idx) => {
+                sortedItems.map((row, idx) => {
                   const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
                   const isDeleted = Boolean(row.deletedAt);
 

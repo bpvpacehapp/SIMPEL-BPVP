@@ -5,6 +5,7 @@ import type { Role } from "@prisma/client";
 import { UserPlus, RefreshCw, Loader2, X, Info } from "lucide-react";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { PaginationBar } from "@/components/ui/PaginationBar";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { useToast } from "@/components/providers/ToastProvider";
 import { RbacPermissionsTab } from "@/components/admin/RbacPermissionsTab";
 import {
@@ -69,6 +70,14 @@ export function UserManagementClient({
 
   // Tabel user lokal
   const [users, setUsers] = useState<LocalUser[]>([]);
+
+  const { sort, toggleSort, sortedItems } = useTableSort(users, {
+    pegawai: (u) => u.nama,
+    jabatan: (u) => u.jabatan || u.unitKerja || u.subUnitKerja,
+    role: (u) => ROLE_LABELS[u.role] ?? u.role,
+    status: (u) => (u.deletedAt === null ? "Aktif" : "Nonaktif"),
+    lastLoginAt: (u) => (u.lastLoginAt ? new Date(u.lastLoginAt) : null),
+  });
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
@@ -442,15 +451,41 @@ export function UserManagementClient({
                   <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[14px] font-bold text-black dark:text-white">
                     <tr>
                       <th className="px-3 py-3.5 text-center w-14">No</th>
-                      <th className="px-4 py-3.5 text-center">Pegawai</th>
-                      <th className="px-4 py-3.5 text-center">
-                        Jabatan &amp; Unit
-                      </th>
-                      <th className="px-4 py-3.5 text-center w-52">Role</th>
-                      <th className="px-3 py-3.5 text-center w-28">Status</th>
-                      <th className="px-4 py-3.5 text-center w-44">
-                        Login Terakhir
-                      </th>
+                      <SortableTh
+                        label="Pegawai"
+                        sortKey="pegawai"
+                        sort={sort}
+                        onSort={toggleSort}
+                        className="px-4 py-3.5"
+                      />
+                      <SortableTh
+                        label="Jabatan & Unit"
+                        sortKey="jabatan"
+                        sort={sort}
+                        onSort={toggleSort}
+                        className="px-4 py-3.5"
+                      />
+                      <SortableTh
+                        label="Role"
+                        sortKey="role"
+                        sort={sort}
+                        onSort={toggleSort}
+                        className="px-4 py-3.5 w-52"
+                      />
+                      <SortableTh
+                        label="Status"
+                        sortKey="status"
+                        sort={sort}
+                        onSort={toggleSort}
+                        className="px-3 py-3.5 w-28"
+                      />
+                      <SortableTh
+                        label="Login Terakhir"
+                        sortKey="lastLoginAt"
+                        sort={sort}
+                        onSort={toggleSort}
+                        className="px-4 py-3.5 w-44"
+                      />
                       <th className="px-4 py-3.5 text-center w-36">Aksi</th>
                     </tr>
                   </thead>
@@ -475,7 +510,7 @@ export function UserManagementClient({
                         </td>
                       </tr>
                     ) : (
-                      users.map((u, idx) => {
+                      sortedItems.map((u, idx) => {
                         const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
                         const isAktif = u.deletedAt === null;
                         const isSelf = u.id === currentUserId;

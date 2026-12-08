@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Role } from "@prisma/client";
 import { PaginationBar } from "@/components/ui/PaginationBar";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/components/providers/ToastProvider";
 import {
@@ -41,6 +42,10 @@ export function JenisPelatihanClient({ userRole }: JenisPelatihanClientProps) {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalFiltered, setTotalFiltered] = useState(0);
+
+  const { sort, toggleSort, sortedItems: sortedRows } = useTableSort(rows, {
+    jenis: (r) => r.jenisPelatihan,
+  });
 
   // Modal Tambah / Edit
   const [formOpen, setFormOpen] = useState(false);
@@ -303,9 +308,13 @@ export function JenisPelatihanClient({ userRole }: JenisPelatihanClientProps) {
                 <th className="w-16 border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
-                  Jenis Pelatihan
-                </th>
+                <SortableTh
+                  label="Jenis Pelatihan"
+                  sortKey="jenis"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5"
+                />
                 {canEdit && (
                   <th className="w-48 border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
                     Aksi
@@ -333,7 +342,7 @@ export function JenisPelatihanClient({ userRole }: JenisPelatihanClientProps) {
                   </td>
                 </tr>
               ) : (
-                rows.map((row, idx) => {
+                sortedRows.map((row, idx) => {
                   const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
                   const isDeleted = Boolean(row.deletedAt);
 

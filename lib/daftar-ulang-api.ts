@@ -44,6 +44,7 @@ export interface DaftarUlangSubmissionItem {
   berkasChecklist?: Record<string, boolean>;
   kelengkapanBerkas?: "LENGKAP" | "TIDAK_LENGKAP";
   statusPenerimaan?: "BELUM_DIPUTUSKAN" | "DITERIMA" | "TIDAK_DITERIMA";
+  alasanDitolak?: string | null;
   deletedAt?: string | null;
 }
 

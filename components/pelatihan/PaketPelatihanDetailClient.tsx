@@ -7,6 +7,7 @@ import type { Role } from "@prisma/client";
 import { useToast } from "@/components/providers/ToastProvider";
 import { safeParseJson, toUserFriendlyMessage } from "@/lib/error-messages";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import type { HariLiburItem } from "@/lib/hari-libur";
 import {
   calculateTrainingSchedule,
@@ -132,7 +133,7 @@ function formatDate(iso?: string | null): string {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return "-";
     return d.toLocaleDateString("id-ID", {
-      day: "2-digit",
+      day: "numeric",
       month: "short",
       year: "numeric",
     });
@@ -159,6 +160,17 @@ export function PaketPelatihanDetailClient({
 
   const [linkedPrograms, setLinkedPrograms] =
     useState<LinkedPaketProgram[]>(initialPrograms);
+  const { sort, toggleSort, sortedItems: sortedLinkedPrograms } = useTableSort(
+    linkedPrograms,
+    {
+      judul: (lp) => `${lp.program.title} ${lp.kelas ?? 1}`,
+      lokasi: (lp) => lp.lokasiPelatihan?.namaLokasi || "BPVP Banda Aceh",
+      versi: (lp) => lp.program.version,
+      durasi: (lp) => lp.program.totalDuration,
+      mulai: (lp) => lp.tglMulaiPelatihan ?? paket.tglMulaiPelatihan,
+      sabtu: (lp) => Boolean(lp.sabtuMasuk ?? paket.sabtuMasuk),
+    }
+  );
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [matrixPreviewOpen, setMatrixPreviewOpen] = useState(false);
 
@@ -996,27 +1008,51 @@ export function PaketPelatihanDetailClient({
                 <th className="w-14 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   No
                 </th>
-                <th className="border-b border-slate-200 px-4 py-3.5 text-center dark:border-slate-700">
-                  Judul Program
-                </th>
-                <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Lokasi
-                </th>
-                <th className="w-20 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Versi
-                </th>
-                <th className="w-36 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Modul & Durasi
-                </th>
-                <th className="w-36 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Tanggal Mulai
-                </th>
+                <SortableTh
+                  label="Judul Program"
+                  sortKey="judul"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5"
+                />
+                <SortableTh
+                  label="Lokasi"
+                  sortKey="lokasi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-40 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Versi"
+                  sortKey="versi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-20 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Modul & Durasi"
+                  sortKey="durasi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-36 px-3 py-3.5"
+                />
+                <SortableTh
+                  label="Tanggal Mulai"
+                  sortKey="mulai"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-36 px-3 py-3.5"
+                />
                 <th className="w-40 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   Tanggal Selesai
                 </th>
-                <th className="w-28 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
-                  Sabtu Masuk
-                </th>
+                <SortableTh
+                  label="Sabtu Masuk"
+                  sortKey="sabtu"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="w-28 px-3 py-3.5"
+                />
                 <th className="w-44 border-b border-slate-200 px-3 py-3.5 dark:border-slate-700">
                   Aksi
                 </th>
@@ -1033,7 +1069,7 @@ export function PaketPelatihanDetailClient({
                   </td>
                 </tr>
               ) : (
-                linkedPrograms.map((item, idx) => {
+                sortedLinkedPrograms.map((item, idx) => {
                   const effectiveStart =
                     item.tglMulaiPelatihan ?? paket.tglMulaiPelatihan;
                   const schedule = calculateTrainingSchedule({

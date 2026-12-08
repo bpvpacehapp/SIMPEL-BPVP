@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import {
   IconHistoryFill,
   IconSearchFill,
@@ -156,6 +157,14 @@ function JsonPrettyView({ data }: { data: unknown }) {
 
 export function LogAktivitasClient() {
   const [logs, setLogs] = useState<ActivityLogRecord[]>([]);
+
+  const { sort, toggleSort, sortedItems } = useTableSort(logs, {
+    createdAt: (l) => new Date(l.createdAt),
+    userName: (l) => l.userName || "Sistem",
+    modul: (l) => l.modul,
+    aksi: (l) => l.aksi,
+    detail: (l) => l.detail,
+  });
   const [filterOptions, setFilterOptions] = useState<FilterOptions>({
     moduls: [],
     aksis: [],
@@ -317,11 +326,41 @@ export function LogAktivitasClient() {
             <thead className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[14px] font-bold text-black dark:text-white">
               <tr>
                 <th className="px-3 py-3.5 text-center w-14">No</th>
-                <th className="px-4 py-3.5 text-center w-44">Waktu</th>
-                <th className="px-4 py-3.5 text-center w-44">Pengguna</th>
-                <th className="px-3 py-3.5 text-center w-40">Modul</th>
-                <th className="px-3 py-3.5 text-center w-44">Aksi</th>
-                <th className="px-4 py-3.5 text-center">Detail Aktivitas</th>
+                <SortableTh
+                  label="Waktu"
+                  sortKey="createdAt"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-44"
+                />
+                <SortableTh
+                  label="Pengguna"
+                  sortKey="userName"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5 w-44"
+                />
+                <SortableTh
+                  label="Modul"
+                  sortKey="modul"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-3 py-3.5 w-40"
+                />
+                <SortableTh
+                  label="Aksi"
+                  sortKey="aksi"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-3 py-3.5 w-44"
+                />
+                <SortableTh
+                  label="Detail Aktivitas"
+                  sortKey="detail"
+                  sort={sort}
+                  onSort={toggleSort}
+                  className="px-4 py-3.5"
+                />
                 <th className="px-4 py-3.5 text-center w-36">Data JSON</th>
               </tr>
             </thead>
@@ -351,7 +390,7 @@ export function LogAktivitasClient() {
                   </td>
                 </tr>
               ) : (
-                logs.map((log, idx) => {
+                sortedItems.map((log, idx) => {
                   const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
 
                   return (
@@ -364,7 +403,7 @@ export function LogAktivitasClient() {
                       </td>
                       <td className="px-4 py-3 text-center whitespace-nowrap text-black dark:text-slate-200 tabular-nums">
                         {new Date(log.createdAt).toLocaleString("id-ID", {
-                          day: "2-digit",
+                          day: "numeric",
                           month: "short",
                           year: "numeric",
                           hour: "2-digit",

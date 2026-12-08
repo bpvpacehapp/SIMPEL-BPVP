@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
                 berkasChecklist: true,
                 kelengkapanBerkas: true,
                 statusPenerimaan: true,
+                alasanDitolak: true,
               },
             })
           : [];
@@ -121,6 +122,7 @@ export async function GET(req: NextRequest) {
                 | "BELUM_DIPUTUSKAN"
                 | "DITERIMA"
                 | "TIDAK_DITERIMA") ?? "BELUM_DIPUTUSKAN",
+            alasanDitolak: local?.alasanDitolak ?? null,
           };
         });
 
@@ -240,6 +242,7 @@ export async function GET(req: NextRequest) {
         | "BELUM_DIPUTUSKAN"
         | "DITERIMA"
         | "TIDAK_DITERIMA") ?? "BELUM_DIPUTUSKAN",
+    alasanDitolak: row.alasanDitolak ?? null,
   }));
 
   return NextResponse.json({
