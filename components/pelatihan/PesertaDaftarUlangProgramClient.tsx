@@ -8,8 +8,6 @@ import {
   FileCheck2,
   KeyRound,
   Eye,
-  EyeOff,
-  ClipboardPaste,
 } from "lucide-react";
 import {
   IconArrowLeftFill,
@@ -22,6 +20,7 @@ import {
 import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { FilePreviewViewer } from "@/components/ui/FilePreviewViewer";
+import { SisnakerTokenModal } from "@/components/ui/SisnakerTokenModal";
 import { useToast } from "@/components/providers/ToastProvider";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
 import { toRoman } from "@/lib/training-schedule";
@@ -244,7 +243,6 @@ export function PesertaDaftarUlangProgramClient({
   // Modal Input Bearer Token SISNAKER
   const [tokenModalOpen, setTokenModalOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState("");
-  const [showToken, setShowToken] = useState(false);
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [savingToken, setSavingToken] = useState(false);
   const [hasToken, setHasToken] = useState(false);
@@ -450,7 +448,6 @@ export function PesertaDaftarUlangProgramClient({
         setHasToken(false);
         setRetrySisnakerAfterToken(true);
         setTokenInput("");
-        setShowToken(false);
         setTokenError(errText);
         setTokenModalOpen(true);
         showToast({
@@ -501,29 +498,6 @@ export function PesertaDaftarUlangProgramClient({
     }
   };
 
-  const handlePasteToken = async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      const cleaned = text.replace(/^Bearer\s+/i, "").trim();
-      if (!cleaned) {
-        showToast({
-          type: "error",
-          title: "Clipboard Kosong",
-          message: "Tidak ada teks token di clipboard Anda.",
-        });
-        return;
-      }
-      setTokenInput(cleaned);
-      setTokenError(null);
-    } catch {
-      showToast({
-        type: "error",
-        title: "Gagal Membaca Clipboard",
-        message: "Izinkan akses clipboard atau tempel manual dengan Ctrl+V.",
-      });
-    }
-  };
-
   const handleSaveToken = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanedToken = tokenInput.replace(/^Bearer\s+/i, "").trim();
@@ -543,7 +517,6 @@ export function PesertaDaftarUlangProgramClient({
       setHasToken(true);
       setTokenModalOpen(false);
       setTokenInput("");
-      setShowToken(false);
       showToast({
         type: "success",
         title: "Token Disimpan",
@@ -767,7 +740,7 @@ export function PesertaDaftarUlangProgramClient({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-black shadow-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
             >
               <IconArrowLeftFill className="h-4 w-4" />
-              Kembali ke Daftar Program
+              Kembali
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -814,7 +787,6 @@ export function PesertaDaftarUlangProgramClient({
                   setRetrySisnakerAfterToken(false);
                   setTokenInput("");
                   setTokenError(null);
-                  setShowToken(false);
                   setTokenModalOpen(true);
                 }}
                 title="Atur / perbarui Bearer Token SISNAKER"
@@ -1716,121 +1688,24 @@ export function PesertaDaftarUlangProgramClient({
       )}
 
       {/* Modal Input Bearer Token SISNAKER */}
-      {tokenModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <KeyRound className="h-5 w-5 text-amber-600" />
-                <div>
-                  <h2 className="text-base font-bold text-black dark:text-white">
-                    Bearer Token API SISNAKER (Kemnaker)
-                  </h2>
-                  <p className="text-xs text-black/60 dark:text-slate-400">
-                    Token disimpan terenkripsi dan dipakai bersama untuk pegawai
-                    berizin.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTokenModalOpen(false);
-                  setRetrySisnakerAfterToken(false);
-                  setTokenError(null);
-                  setShowToken(false);
-                }}
-                aria-label="Tutup modal"
-                className="rounded-lg p-1.5 text-black hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <IconCloseFill className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveToken} className="p-6 space-y-4">
-              {tokenError && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
-                  {tokenError}
-                </div>
-              )}
-
-              <div>
-                <label className="mb-1.5 block text-xs font-bold text-black dark:text-white">
-                  Bearer Token
-                </label>
-                <div className="flex items-center overflow-hidden rounded-xl border border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950">
-                  <span className="shrink-0 select-none border-r border-slate-300 bg-slate-100 px-3 py-2.5 font-mono text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                    Bearer
-                  </span>
-                  <input
-                    type={showToken ? "text" : "password"}
-                    required
-                    value={tokenInput}
-                    onChange={(e) => {
-                      setTokenInput(e.target.value);
-                      if (tokenError) setTokenError(null);
-                    }}
-                    placeholder="Masukkan Token..."
-                    className="min-w-0 flex-1 bg-transparent px-3 py-2.5 font-mono text-xs text-black outline-none placeholder:text-slate-400 dark:text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowToken((v) => !v)}
-                    title={showToken ? "Sembunyikan token" : "Lihat token"}
-                    className="shrink-0 px-2.5 py-2.5 text-slate-700 hover:bg-slate-100 hover:text-black dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    {showToken ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handlePasteToken()}
-                    title="Tempel token dari clipboard"
-                    className="shrink-0 border-l border-slate-200 px-2.5 py-2.5 text-slate-700 hover:bg-slate-100 hover:text-black dark:border-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
-                  >
-                    <ClipboardPaste className="h-4 w-4" />
-                  </button>
-                </div>
-                <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-400">
-                  Cukup tempel token tanpa awalan <code>Bearer</code>.
-                </p>
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTokenModalOpen(false);
-                    setRetrySisnakerAfterToken(false);
-                    setTokenError(null);
-                  }}
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-[13px] font-semibold text-black hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingToken || !tokenInput.trim()}
-                  className="rounded-lg bg-blue-800 px-4 py-2 text-[13px] font-semibold text-white hover:bg-blue-900 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
-                >
-                  {savingToken
-                    ? "Menyimpan..."
-                    : retrySisnakerAfterToken
-                      ? "Sinkronkan"
-                      : "Simpan Token"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <SisnakerTokenModal
+        open={tokenModalOpen}
+        subtitle="Token disimpan terenkripsi dan dipakai bersama untuk pegawai berizin."
+        submitLabel={retrySisnakerAfterToken ? "Sinkronkan" : "Simpan Token"}
+        saving={savingToken}
+        tokenInput={tokenInput}
+        tokenError={tokenError}
+        onChangeToken={(val) => {
+          setTokenInput(val);
+          if (tokenError) setTokenError(null);
+        }}
+        onClose={() => {
+          setTokenModalOpen(false);
+          setRetrySisnakerAfterToken(false);
+          setTokenError(null);
+        }}
+        onSubmit={handleSaveToken}
+      />
 
       {/* Modal Konfirmasi Soft Delete Peserta */}
       {deleteTarget && (

@@ -7,8 +7,10 @@ import {
   ComboboxOption,
   ComboboxOptions,
 } from "@headlessui/react";
+import { KeyRound } from "lucide-react";
 import { useToast } from "@/components/providers/ToastProvider";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { SisnakerTokenModal } from "@/components/ui/SisnakerTokenModal";
 import {
   safeParseJson,
   toExternalApiFriendlyMessage,
@@ -111,16 +113,19 @@ interface DraftTopic {
 
 interface ProglatAddModalProps {
   open: boolean;
+  mode?: "public" | "private_sisnaker";
   onClose: () => void;
   onSaved: (programTitle: string) => void;
 }
 
 export function ProglatAddModal({
   open,
+  mode = "public",
   onClose,
   onSaved,
 }: ProglatAddModalProps) {
   const { showToast } = useToast();
+  const isPrivate = mode === "private_sisnaker";
 
   const [step, setStep] = useState<"search" | "review" | "confirm">("search");
 
@@ -165,6 +170,13 @@ export function ProglatAddModal({
   // Step 3: Saving state
   const [saving, setSaving] = useState(false);
 
+  // Modal Bearer Token SISNAKER (untuk mode private_sisnaker)
+  const [tokenModalOpen, setTokenModalOpen] = useState(false);
+  const [tokenInput, setTokenInput] = useState("");
+  const [tokenError, setTokenError] = useState<string | null>(null);
+  const [savingToken, setSavingToken] = useState(false);
+  const [searchRefreshKey, setSearchRefreshKey] = useState(0);
+
   const teknisJenisUnitId = useMemo(() => {
     const found = jenisUnitList.find(
       (j) => j.jenisUnit.trim().toLowerCase() === "teknis"
@@ -185,6 +197,9 @@ export function ProglatAddModal({
     setShowValidationErrors(false);
     setShowAddSkkniBox(false);
     setSkkniQuery("");
+    setTokenModalOpen(false);
+    setTokenError(null);
+    setTokenInput("");
 
     fetch("/api/jenis-unit-kompetensi?status=aktif&limit=50", {
       cache: "no-store",
@@ -214,7 +229,7 @@ export function ProglatAddModal({
       return;
     }
 
-    const cacheKey = trimmed.toLowerCase();
+    const cacheKey = `${mode}:${trimmed.toLowerCase()}`;
     const cached = clientSearchCacheRef.current.get(cacheKey);
     if (cached && Date.now() - cached.fetchedAt <= 5 * 60 * 1000) {
       setSearchResults(cached.data);
@@ -231,6 +246,7 @@ export function ProglatAddModal({
       setSearchError(null);
       try {
         const qs = new URLSearchParams();
+        if (isPrivate) qs.set("source", "private");
         if (trimmed) qs.set("q", trimmed);
         const res = await fetch(`/api/proglat/search?${qs.toString()}`, {
           cache: "no-store",
@@ -238,9 +254,28 @@ export function ProglatAddModal({
         });
         const json = await safeParseJson<{
           message?: string;
+          needsToken?: boolean;
+          errorCode?: string;
           data?: SearchProgramSummary[];
           totalFromApi?: number;
         }>(res);
+        if ((res.status === 401 || json?.needsToken) && isPrivate) {
+          const msg =
+            json?.message ||
+            "Token Bearer SISNAKER belum diisi atau sudah expired. Silakan masukkan token baru.";
+          setSearchError(msg);
+          setTokenError(msg);
+          setTokenInput("");
+          setTokenModalOpen(true);
+          showToast({
+            type: "error",
+            title: "Token SISNAKER Diperlukan / Expired",
+            message: msg,
+          });
+          setSearchResults([]);
+          setTotalFromApi(0);
+          return;
+        }
         if (!res.ok || !json) {
           throw new Error(
             json?.message ||
@@ -270,7 +305,7 @@ export function ProglatAddModal({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, step, query]);
+  }, [open, step, query, mode, isPrivate, searchRefreshKey, showToast]);
 
   // Step 2: AJAX debounced search unit kerja SKKNI (`skkni_units`)
   useEffect(() => {
@@ -316,17 +351,76 @@ export function ProglatAddModal({
 
   if (!open) return null;
 
+  const handleSaveToken = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedToken = tokenInput.replace(/^Bearer\s+/i, "").trim();
+    if (!cleanedToken) return;
+    setSavingToken(true);
+    setTokenError(null);
+    try {
+      const res = await fetch("/api/proglat/sisnaker-token", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: cleanedToken }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message || "Gagal menyimpan Bearer Token.");
+      }
+      // Bersihkan cache private search agar langsung fetch ulang dengan token baru
+      for (const k of Array.from(clientSearchCacheRef.current.keys())) {
+        if (k.startsWith("private_sisnaker:")) {
+          clientSearchCacheRef.current.delete(k);
+        }
+      }
+      setTokenModalOpen(false);
+      setTokenInput("");
+      setSearchError(null);
+      setSearchRefreshKey((v) => v + 1);
+      showToast({
+        type: "success",
+        title: "Token SISNAKER Disimpan",
+        message: json.message || "Bearer Token SISNAKER berhasil disimpan.",
+      });
+    } catch (error) {
+      const msg = toUserFriendlyMessage(error, "Token tidak valid.");
+      setTokenError(msg);
+      showToast({
+        type: "error",
+        title: "Gagal Menyimpan Token",
+        message: msg,
+      });
+    } finally {
+      setSavingToken(false);
+    }
+  };
+
   const handleSelectProgram = async (summary: SearchProgramSummary | null) => {
     if (!summary) return;
     setLoadingDetailId(summary.id);
     setSearchError(null);
     try {
       const qs = new URLSearchParams({ id: summary.id });
+      if (isPrivate) qs.set("source", "private");
       if (summary.code) qs.set("code", summary.code);
       const res = await fetch(`/api/proglat/search?${qs.toString()}`, {
         cache: "no-store",
       });
       const json = await res.json();
+      if ((res.status === 401 || json.needsToken) && isPrivate) {
+        const msg =
+          json.message ||
+          "Token Bearer SISNAKER sudah expired. Silakan masukkan token baru.";
+        setTokenError(msg);
+        setTokenInput("");
+        setTokenModalOpen(true);
+        showToast({
+          type: "error",
+          title: "Token SISNAKER Expired",
+          message: msg,
+        });
+        return;
+      }
       if (!res.ok || !json.data) {
         throw new Error(json.message || "Gagal memuat detail program.");
       }
@@ -607,11 +701,15 @@ export function ProglatAddModal({
             </div>
             <div>
               <h3 className="text-[16px] font-bold text-black dark:text-white">
-                Tambah Program Pelatihan
+                {isPrivate
+                  ? "Tambah Program Private (SISNAKER)"
+                  : "Tambah Program Publik"}
               </h3>
               <p className="text-[12.5px] text-black dark:text-slate-300">
                 {step === "search"
-                  ? "Cari dan pilih program dari referensi Proglat Kemnaker."
+                  ? isPrivate
+                    ? "Cari dan pilih program private dari akun SISNAKER Kemnaker."
+                    : "Cari dan pilih program publik dari referensi Proglat Kemnaker."
                   : step === "confirm"
                     ? "Konfirmasi akhir sebelum menyimpan ke database lokal."
                     : "Lengkapi Jenis Unit, sesuaikan durasi JP, dan cocokkan dengan PDF di kanan."}
@@ -619,15 +717,31 @@ export function ProglatAddModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={onClose}
-            aria-label="Tutup modal"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-black hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <IconCloseFill className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            {isPrivate && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTokenError(null);
+                  setTokenInput("");
+                  setTokenModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-black hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-amber-600" />
+                Token SISNAKER
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+              aria-label="Tutup modal"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-black hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <IconCloseFill className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* STEP 1: AJAX Search Combobox (limit=10) */}
@@ -1219,6 +1333,26 @@ export function ProglatAddModal({
           </div>
         </div>
       )}
+
+      {/* Modal Input Bearer Token SISNAKER */}
+      <SisnakerTokenModal
+        open={tokenModalOpen}
+        subtitle="Token ini digunakan bersama dengan menu Peserta Daftar Ulang."
+        submitLabel="Simpan & Cari Ulang"
+        saving={savingToken}
+        tokenInput={tokenInput}
+        tokenError={tokenError}
+        zIndexClass="z-[70]"
+        onChangeToken={(val) => {
+          setTokenInput(val);
+          if (tokenError) setTokenError(null);
+        }}
+        onClose={() => {
+          setTokenModalOpen(false);
+          setTokenError(null);
+        }}
+        onSubmit={handleSaveToken}
+      />
     </div>
   );
 }

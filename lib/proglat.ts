@@ -1,5 +1,24 @@
 export const PROGLAT_API_URL =
   "https://api.kemnaker.go.id/proglat/v1/public/programs";
+export const PROGLAT_PRIVATE_API_URL =
+  "https://api.kemnaker.go.id/proglat/v1/programs";
+
+export class ProglatSisnakerError extends Error {
+  status: number;
+  errorCode: string;
+  needsToken: boolean;
+
+  constructor(
+    message: string,
+    options: { status: number; errorCode: string; needsToken?: boolean }
+  ) {
+    super(message);
+    this.name = "ProglatSisnakerError";
+    this.status = options.status;
+    this.errorCode = options.errorCode;
+    this.needsToken = Boolean(options.needsToken);
+  }
+}
 
 export interface ExternalProglatTopic {
   id: string;
@@ -278,6 +297,115 @@ export async function searchProglatProgramsAjax(
 
   inFlight.set(normKey, reqPromise);
   return reqPromise;
+}
+
+export async function fetchPrivateProglatPage(
+  page: number,
+  limit = 10,
+  keyword = "",
+  bearerToken: string
+): Promise<ProglatApiPageResponse> {
+  const qs = new URLSearchParams({
+    limit: String(limit),
+    page: String(page),
+    keyword: keyword.trim(),
+    vocational: "",
+    sub_vocational: "",
+    status: "",
+    module_id: "",
+    hasCode: "false",
+    sortBy: "created_at",
+    sortOrder: "desc",
+  });
+  const url = `${PROGLAT_PRIVATE_API_URL}?${qs.toString()}`;
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${bearerToken}`,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
+    });
+  } catch (error) {
+    const errName = error instanceof Error ? error.name : "";
+    if (errName === "TimeoutError" || errName === "AbortError") {
+      throw new ProglatSisnakerError(
+        "Koneksi ke server Proglat Private SISNAKER timeout. Silakan coba lagi.",
+        { status: 504, errorCode: "TIMEOUT" }
+      );
+    }
+    throw new ProglatSisnakerError(
+      "Server Proglat SISNAKER Kemnaker sedang down atau tidak dapat dijangkau.",
+      { status: 503, errorCode: "SERVER_UNREACHABLE" }
+    );
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    throw new ProglatSisnakerError(
+      "Token Bearer SISNAKER telah expired, salah, atau tidak memiliki akses. Silakan masukkan token baru.",
+      { status: 401, errorCode: "TOKEN_EXPIRED", needsToken: true }
+    );
+  }
+  if (res.status === 404) {
+    throw new ProglatSisnakerError(
+      "Endpoint / data Proglat Private SISNAKER tidak ditemukan (HTTP 404).",
+      { status: 404, errorCode: "NOT_FOUND" }
+    );
+  }
+  if (res.status === 429) {
+    throw new ProglatSisnakerError(
+      "Terlalu banyak permintaan ke server SISNAKER Kemnaker (HTTP 429). Coba lagi sebentar.",
+      { status: 429, errorCode: "RATE_LIMIT" }
+    );
+  }
+  if (res.status >= 500) {
+    throw new ProglatSisnakerError(
+      `Server Proglat SISNAKER Kemnaker sedang mengalami gangguan (HTTP ${res.status}).`,
+      { status: 502, errorCode: "SERVER_DOWN" }
+    );
+  }
+  if (!res.ok) {
+    throw new ProglatSisnakerError(
+      `API Proglat Private SISNAKER gagal (HTTP ${res.status}).`,
+      { status: 502, errorCode: "KEMNAKER_ERROR" }
+    );
+  }
+
+  try {
+    const json = (await res.json()) as ProglatApiPageResponse;
+    return {
+      data: Array.isArray(json.data) ? json.data : [],
+      meta: json.meta,
+    };
+  } catch {
+    throw new ProglatSisnakerError(
+      "Respon dari server Proglat SISNAKER tidak valid.",
+      { status: 502, errorCode: "INVALID_RESPONSE" }
+    );
+  }
+}
+
+export async function searchPrivateProglatProgramsAjax(
+  keyword: string,
+  bearerToken: string,
+  limit = 10
+): Promise<{
+  programs: ExternalProglatProgram[];
+  totalFromApi: number;
+}> {
+  const res = await fetchPrivateProglatPage(1, limit, keyword, bearerToken);
+  const programs: ExternalProglatProgram[] = [];
+  for (const raw of res.data) {
+    const norm = normalizeProgram(raw);
+    if (norm) programs.push(norm);
+  }
+  rememberProglatPrograms(programs);
+  const totalFromApi = res.meta?.pagination?.total ?? programs.length;
+  return { programs, totalFromApi };
 }
 
 export async function fetchProglatPage(

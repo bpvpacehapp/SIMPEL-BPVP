@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Role } from "@prisma/client";
 import { ProglatAddModal } from "@/components/proglat/ProglatAddModal";
+import { ProglatManualModal } from "@/components/proglat/ProglatManualModal";
 import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
@@ -99,7 +100,10 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
   const [totalPages, setTotalPages] = useState(1);
   const [totalFiltered, setTotalFiltered] = useState(0);
 
-  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addModalMode, setAddModalMode] = useState<
+    "public" | "private_sisnaker" | null
+  >(null);
+  const [manualModalOpen, setManualModalOpen] = useState(false);
   const prefetchedSearchRef = useRef(false);
 
   const prefetchInitialPrograms = () => {
@@ -301,16 +305,34 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
         </div>
 
         {canEdit && (
-          <button
-            type="button"
-            onMouseEnter={prefetchInitialPrograms}
-            onFocus={prefetchInitialPrograms}
-            onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-800 px-4 py-2 text-[13.5px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
-          >
-            <IconPlusFill className="h-4 w-4" />
-            Tambah Program
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onMouseEnter={prefetchInitialPrograms}
+              onFocus={prefetchInitialPrograms}
+              onClick={() => setAddModalMode("public")}
+              className="inline-flex items-center gap-2 rounded-lg bg-blue-800 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500 cursor-pointer"
+            >
+              <IconPlusFill className="h-4 w-4" />
+              Tambah Program Publik
+            </button>
+            <button
+              type="button"
+              onClick={() => setAddModalMode("private_sisnaker")}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-emerald-800 cursor-pointer"
+            >
+              <IconPlusFill className="h-4 w-4" />
+              Private SISNAKER
+            </button>
+            <button
+              type="button"
+              onClick={() => setManualModalOpen(true)}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3.5 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-indigo-800 cursor-pointer"
+            >
+              <IconPlusFill className="h-4 w-4" />
+              Private Manual
+            </button>
+          </div>
         )}
       </div>
 
@@ -679,10 +701,18 @@ export function ProglatClient({ userRole }: ProglatClientProps) {
         </div>
       </div>
 
-      {/* Modal Tambah Program */}
+      {/* Modal Tambah Program (Publik & Private SISNAKER) */}
       <ProglatAddModal
-        open={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
+        open={Boolean(addModalMode)}
+        mode={addModalMode || "public"}
+        onClose={() => setAddModalMode(null)}
+        onSaved={handleSavedProgram}
+      />
+
+      {/* Modal Tambah Program Private Manual */}
+      <ProglatManualModal
+        open={manualModalOpen}
+        onClose={() => setManualModalOpen(false)}
         onSaved={handleSavedProgram}
       />
 

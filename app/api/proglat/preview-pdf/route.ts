@@ -1,7 +1,10 @@
+import { readFile } from "fs/promises";
+import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { canUserAccessAnyProglat } from "@/lib/rbac";
+import { getDecryptedSisnakerToken } from "@/lib/sisnaker-token";
 
 const ALLOWED_PDF_PREFIXES = [
   "https://proglat-assets.kemnaker.go.id/",
@@ -24,6 +27,36 @@ export async function GET(req: NextRequest) {
   }
 
   const rawUrl = req.nextUrl.searchParams.get("url")?.trim() || "";
+  const isDownload = req.nextUrl.searchParams.get("download") === "1";
+
+  if (rawUrl.startsWith("local:")) {
+    const safeBase = path.basename(rawUrl.slice("local:".length).trim());
+    if (!safeBase || !safeBase.endsWith(".pdf")) {
+      return NextResponse.json(
+        { message: "Nama file PDF lokal tidak valid." },
+        { status: 400 }
+      );
+    }
+    try {
+      const buffer = await readFile(
+        path.join(process.cwd(), "storage", "proglat-pdfs", safeBase)
+      );
+      return new NextResponse(buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename="program-pelatihan.pdf"`,
+          "Cache-Control": "private, max-age=300",
+        },
+      });
+    } catch {
+      return NextResponse.json(
+        { message: "File PDF lokal tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+  }
+
   if (
     !rawUrl ||
     !ALLOWED_PDF_PREFIXES.some((prefix) => rawUrl.startsWith(prefix))
@@ -35,9 +68,17 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const headers: Record<string, string> = { Accept: "application/pdf,*/*" };
+    if (rawUrl.startsWith("https://api.kemnaker.go.id/")) {
+      const tokenRes = await getDecryptedSisnakerToken();
+      if (tokenRes.ok) {
+        headers.Authorization = `Bearer ${tokenRes.token}`;
+      }
+    }
+
     const upstream = await fetch(rawUrl, {
       method: "GET",
-      headers: { Accept: "application/pdf,*/*" },
+      headers,
       cache: "no-store",
       signal: AbortSignal.timeout(30000),
     });
@@ -50,7 +91,6 @@ export async function GET(req: NextRequest) {
     }
 
     const buffer = await upstream.arrayBuffer();
-    const isDownload = req.nextUrl.searchParams.get("download") === "1";
 
     return new NextResponse(buffer, {
       status: 200,

@@ -9,6 +9,7 @@ import {
   IconRefreshFill,
 } from "@/components/icons/FilledIcons";
 import { useToast } from "@/components/providers/ToastProvider";
+import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { toUserFriendlyMessage } from "@/lib/error-messages";
 import { toRoman } from "@/lib/training-schedule";
@@ -43,6 +44,8 @@ interface PesertaDaftarUlangPaketClientProps {
   programs: DaftarUlangPaketProgramRow[];
 }
 
+const PAGE_SIZE = 15;
+
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("id-ID", {
@@ -64,6 +67,7 @@ export function PesertaDaftarUlangPaketClient({
   const router = useRouter();
   const { showToast } = useToast();
   const [syncingAll, setSyncingAll] = useState(false);
+  const [page, setPage] = useState(1);
 
   const { sort, toggleSort, sortedItems: sortedPrograms } = useTableSort(
     programs,
@@ -73,6 +77,13 @@ export function PesertaDaftarUlangPaketClient({
       mulai: (lp) => lp.tglMulaiPelatihan,
       peserta: (lp) => lp.totalSyncedPeserta,
     }
+  );
+
+  const totalPages = Math.max(1, Math.ceil(sortedPrograms.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedPrograms = sortedPrograms.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
   );
 
   const handleSyncAll = async () => {
@@ -118,7 +129,7 @@ export function PesertaDaftarUlangPaketClient({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-black shadow-xs transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700"
             >
               <IconArrowLeftFill className="h-4 w-4" />
-              Kembali ke Daftar Paket
+              Kembali
             </Link>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-black dark:text-white">
@@ -214,13 +225,13 @@ export function PesertaDaftarUlangPaketClient({
                   </td>
                 </tr>
               ) : (
-                sortedPrograms.map((lp, idx) => (
+                paginatedPrograms.map((lp, idx) => (
                   <tr
                     key={lp.id}
                     className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40 dark:odd:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"
                   >
                     <td className="px-3 py-3 text-center text-black dark:text-slate-200">
-                      {idx + 1}
+                      {(safePage - 1) * PAGE_SIZE + idx + 1}
                     </td>
                     <td className="px-4 py-3 text-left">
                       <div className="font-semibold text-black dark:text-white">
@@ -258,6 +269,15 @@ export function PesertaDaftarUlangPaketClient({
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={sortedPrograms.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="program"
+        />
       </div>
     </div>
   );

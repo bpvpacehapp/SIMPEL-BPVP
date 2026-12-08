@@ -6,6 +6,7 @@ import {
   IconEyeFill,
   IconSearchFill,
 } from "@/components/icons/FilledIcons";
+import { PaginationBar } from "@/components/ui/PaginationBar";
 import { SearchableSelect, type SelectOption } from "@/components/ui/SearchableSelect";
 import { SortableTh, useTableSort } from "@/components/ui/SortableTh";
 import { toRoman } from "@/lib/training-schedule";
@@ -30,6 +31,8 @@ interface PesertaDaftarUlangClientProps {
   jenisOptions: SelectOption[];
 }
 
+const PAGE_SIZE = 15;
+
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("id-ID", {
@@ -49,6 +52,7 @@ export function PesertaDaftarUlangClient({
   const [search, setSearch] = useState("");
   const [tahunFilter, setTahunFilter] = useState("ALL");
   const [jenisFilter, setJenisFilter] = useState("ALL");
+  const [page, setPage] = useState(1);
 
   const tahunOptions = useMemo<SelectOption[]>(() => {
     const years = Array.from(new Set(pakets.map((p) => p.tahun))).sort(
@@ -93,6 +97,13 @@ export function PesertaDaftarUlangClient({
     }
   );
 
+  const totalPages = Math.max(1, Math.ceil(sortedPakets.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedPakets = sortedPakets.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -119,7 +130,10 @@ export function PesertaDaftarUlangClient({
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Cari jenis pelatihan, batch, atau tahun..."
               className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3.5 text-[13.5px] text-black placeholder:text-slate-400 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
             />
@@ -128,7 +142,10 @@ export function PesertaDaftarUlangClient({
           <div className="lg:col-span-3">
             <SearchableSelect
               value={jenisFilter}
-              onChange={(val) => setJenisFilter(val || "ALL")}
+              onChange={(val) => {
+                setJenisFilter(val || "ALL");
+                setPage(1);
+              }}
               options={jenisFilterOptions}
               placeholder="Jenis Pelatihan"
               searchable={false}
@@ -140,7 +157,10 @@ export function PesertaDaftarUlangClient({
           <div className="lg:col-span-3">
             <SearchableSelect
               value={tahunFilter}
-              onChange={(val) => setTahunFilter(val || "ALL")}
+              onChange={(val) => {
+                setTahunFilter(val || "ALL");
+                setPage(1);
+              }}
               options={tahunOptions}
               placeholder="Tahun"
               searchable={false}
@@ -216,13 +236,13 @@ export function PesertaDaftarUlangClient({
                   </td>
                 </tr>
               ) : (
-                sortedPakets.map((p, idx) => (
+                paginatedPakets.map((p, idx) => (
                   <tr
                     key={p.id}
                     className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/40 dark:odd:bg-slate-900 dark:even:bg-slate-800/40 dark:hover:bg-slate-800/70 transition-colors"
                   >
                     <td className="px-3 py-3 text-center text-black dark:text-slate-200">
-                      {idx + 1}
+                      {(safePage - 1) * PAGE_SIZE + idx + 1}
                     </td>
                     <td className="px-4 py-3 text-left">
                       <div className="font-semibold text-black dark:text-white">
@@ -265,6 +285,15 @@ export function PesertaDaftarUlangClient({
             </tbody>
           </table>
         </div>
+
+        <PaginationBar
+          page={safePage}
+          totalPages={totalPages}
+          totalItems={sortedPakets.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="paket"
+        />
       </div>
     </div>
   );

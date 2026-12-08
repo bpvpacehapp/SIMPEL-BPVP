@@ -1,8 +1,11 @@
+import { readFile } from "fs/promises";
+import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canUserAccessAnyProglat } from "@/lib/rbac";
+import { getDecryptedSisnakerToken } from "@/lib/sisnaker-token";
 
 function sanitizeFilename(name: string): string {
   return name.replace(/[<>:"/\\|?*\x00-\x1F]/g, "_").trim() || "program.pdf";
@@ -38,9 +41,54 @@ export async function GET(
     );
   }
 
+  const isDownload = req.nextUrl.searchParams.get("download") === "1";
+  const filename = sanitizeFilename(
+    `Proglat-${program.code || program.title}.pdf`
+  );
+
+  // Dukungan PDF lokal hasil upload manual
+  if (program.downloadMaterialUri.startsWith("local:")) {
+    const safeBase = path.basename(
+      program.downloadMaterialUri.slice("local:".length).trim()
+    );
+    if (!safeBase || !safeBase.endsWith(".pdf")) {
+      return NextResponse.json(
+        { message: "Nama file PDF lokal tidak valid." },
+        { status: 400 }
+      );
+    }
+    try {
+      const filePath = path.join(process.cwd(), "storage", "proglat-pdfs", safeBase);
+      const buffer = await readFile(filePath);
+      return new NextResponse(buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `${isDownload ? "attachment" : "inline"}; filename="${filename}"`,
+          "Content-Length": String(buffer.byteLength),
+          "Cache-Control": "private, max-age=300",
+        },
+      });
+    } catch {
+      return NextResponse.json(
+        { message: "File PDF lokal tidak ditemukan di server." },
+        { status: 404 }
+      );
+    }
+  }
+
   try {
+    const headers: Record<string, string> = {};
+    if (program.downloadMaterialUri.startsWith("https://api.kemnaker.go.id/")) {
+      const tokenRes = await getDecryptedSisnakerToken();
+      if (tokenRes.ok) {
+        headers.Authorization = `Bearer ${tokenRes.token}`;
+      }
+    }
+
     const upstream = await fetch(program.downloadMaterialUri, {
       method: "GET",
+      headers,
       cache: "no-store",
       signal: AbortSignal.timeout(30000),
     });
@@ -54,10 +102,6 @@ export async function GET(
       );
     }
 
-    const isDownload = req.nextUrl.searchParams.get("download") === "1";
-    const filename = sanitizeFilename(
-      `Proglat-${program.code || program.title}.pdf`
-    );
     const buffer = await upstream.arrayBuffer();
 
     return new NextResponse(buffer, {

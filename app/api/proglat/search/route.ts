@@ -5,8 +5,11 @@ import { prisma } from "@/lib/prisma";
 import { canUserAccessAnyProglat } from "@/lib/rbac";
 import {
   getSnapshotProglatById,
+  ProglatSisnakerError,
+  searchPrivateProglatProgramsAjax,
   searchProglatProgramsAjax,
 } from "@/lib/proglat";
+import { getDecryptedSisnakerToken } from "@/lib/sisnaker-token";
 import { toExternalApiFriendlyMessage } from "@/lib/error-messages";
 
 export async function GET(req: NextRequest) {
@@ -23,6 +26,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   }
 
+  const source = req.nextUrl.searchParams.get("source")?.trim() || "public";
+  const isPrivate = source === "private";
+
   // Mode 1: Ambil detail penuh 1 program dari server cache saat user memilih di Combobox (<10ms)
   const id = req.nextUrl.searchParams.get("id")?.trim();
   const codeHint = req.nextUrl.searchParams.get("code")?.trim() || "";
@@ -30,8 +36,29 @@ export async function GET(req: NextRequest) {
     try {
       let full = getSnapshotProglatById(id);
       if (!full && codeHint) {
-        const res = await searchProglatProgramsAjax(codeHint, 10);
-        full = res.programs.find((p) => p.id === id) ?? null;
+        if (isPrivate) {
+          const tokenResult = await getDecryptedSisnakerToken();
+          if (!tokenResult.ok) {
+            return NextResponse.json(
+              {
+                success: false,
+                needsToken: true,
+                errorCode: tokenResult.errorCode,
+                message: tokenResult.message,
+              },
+              { status: 401 }
+            );
+          }
+          const res = await searchPrivateProglatProgramsAjax(
+            codeHint,
+            tokenResult.token,
+            10
+          );
+          full = res.programs.find((p) => p.id === id) ?? null;
+        } else {
+          const res = await searchProglatProgramsAjax(codeHint, 10);
+          full = res.programs.find((p) => p.id === id) ?? null;
+        }
       }
       if (!full) {
         return NextResponse.json(
@@ -45,6 +72,17 @@ export async function GET(req: NextRequest) {
       }
       return NextResponse.json({ success: true, data: full });
     } catch (error) {
+      if (error instanceof ProglatSisnakerError) {
+        return NextResponse.json(
+          {
+            success: false,
+            needsToken: error.needsToken,
+            errorCode: error.errorCode,
+            message: error.message,
+          },
+          { status: error.status }
+        );
+      }
       console.error("[API PROGLAT SEARCH DETAIL] Error:", error);
       return NextResponse.json(
         {
@@ -60,7 +98,34 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get("q")?.trim() || "";
 
   try {
-    const { programs, totalFromApi } = await searchProglatProgramsAjax(q, 10);
+    let programs;
+    let totalFromApi;
+
+    if (isPrivate) {
+      const tokenResult = await getDecryptedSisnakerToken();
+      if (!tokenResult.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            needsToken: true,
+            errorCode: tokenResult.errorCode,
+            message: tokenResult.message,
+          },
+          { status: 401 }
+        );
+      }
+      const res = await searchPrivateProglatProgramsAjax(
+        q,
+        tokenResult.token,
+        10
+      );
+      programs = res.programs;
+      totalFromApi = res.totalFromApi;
+    } else {
+      const res = await searchProglatProgramsAjax(q, 10);
+      programs = res.programs;
+      totalFromApi = res.totalFromApi;
+    }
 
     const ids = programs.map((p) => p.id);
     const existing = ids.length
@@ -87,6 +152,17 @@ export async function GET(req: NextRequest) {
       })),
     });
   } catch (error) {
+    if (error instanceof ProglatSisnakerError) {
+      return NextResponse.json(
+        {
+          success: false,
+          needsToken: error.needsToken,
+          errorCode: error.errorCode,
+          message: error.message,
+        },
+        { status: error.status }
+      );
+    }
     console.error("[API PROGLAT SEARCH] Error:", error);
     return NextResponse.json(
       {
