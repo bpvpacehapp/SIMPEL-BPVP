@@ -267,6 +267,9 @@ model PaketPelatihan {
   updatedAt            DateTime                @updatedAt @map("updated_at")
   programs             PaketPelatihanProgram[]
   pesertaDaftarUlang   PesertaDaftarUlang[]
+  tesConfig            TesPelatihanConfig?
+  tesQuestions         TesPelatihanQuestion[]
+  tesSubmissions       TesPelatihanSubmission[]
 
   @@index([jenisPelatihanId])
   @@index([tahun])
@@ -452,4 +455,73 @@ model IntegrationToken {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("integration_tokens")
+}
+
+model TesPelatihanConfig {
+  id               String         @id @default(cuid())
+  paketPelatihanId String         @unique @map("paket_pelatihan_id")
+  paketPelatihan   PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
+  isActive         Boolean        @default(false) @map("is_active")
+  durasiMenit      Int            @default(60) @map("durasi_menit")
+  waktuMulai       DateTime?      @map("waktu_mulai")
+  waktuSelesai     DateTime?      @map("waktu_selesai")
+  updatedById      String?        @map("updated_by_id")
+  deletedAt        DateTime?      @map("deleted_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  @@index([deletedAt])
+  @@map("tes_pelatihan_configs")
+}
+
+model TesPelatihanQuestion {
+  id               String         @id @default(cuid())
+  paketPelatihanId String         @map("paket_pelatihan_id")
+  paketPelatihan   PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
+  nomor            Int
+  pertanyaan       String         @db.Text
+  opsiA            String         @db.Text @map("opsi_a")
+  opsiB            String         @db.Text @map("opsi_b")
+  opsiC            String         @db.Text @map("opsi_c")
+  opsiD            String         @db.Text @map("opsi_d")
+  kunciJawaban     String         @map("kunci_jawaban")
+  deletedAt        DateTime?      @map("deleted_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  @@index([paketPelatihanId])
+  @@index([deletedAt])
+  @@map("tes_pelatihan_questions")
+}
+
+model TesPelatihanSubmission {
+  id                       String         @id @default(cuid())
+  paketPelatihanId         String         @map("paket_pelatihan_id")
+  paketPelatihan           PaketPelatihan @relation(fields: [paketPelatihanId], references: [id], onDelete: Cascade)
+  nik                      String
+  namaLengkap              String         @map("nama_lengkap")
+  jenisKelamin             String         @map("jenis_kelamin")
+  tempatLahir              String         @map("tempat_lahir")
+  tanggalLahir             String         @map("tanggal_lahir")
+  alamat                   String         @db.Text
+  nomorWhatsapp            String         @map("nomor_whatsapp")
+  emailSiapKerja           String         @map("email_siap_kerja")
+  kodePendaftaranSiapKerja String         @map("kode_pendaftaran_siap_kerja")
+  pendidikanTerakhir       String         @map("pendidikan_terakhir")
+  menempuhPendidikan       Boolean        @default(false) @map("menempuh_pendidikan")
+  totalSoal                Int            @default(50) @map("total_soal")
+  dijawab                  Int            @default(0)
+  benar                    Int            @default(0)
+  salah                    Int            @default(0)
+  tidakDijawab             Int            @default(0) @map("tidak_dijawab")
+  nilaiAkhir               Int            @default(0) @map("nilai_akhir")
+  jawabanJson              Json           @map("jawaban_json")
+  deletedAt                DateTime?      @map("deleted_at")
+  submittedAt              DateTime       @default(now()) @map("submitted_at")
+  createdAt                DateTime       @default(now()) @map("created_at")
+
+  @@index([paketPelatihanId])
+  @@index([nik])
+  @@index([deletedAt])
+  @@map("tes_pelatihan_submissions")
 }

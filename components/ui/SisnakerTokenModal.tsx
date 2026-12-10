@@ -265,29 +265,36 @@ export function SisnakerTokenModal({
                       folder).
                     </li>
                     <li>
-                      Buka tab baru di browser, ketik{" "}
+                      <strong>Chrome / Edge:</strong> Buka tab baru, ketik{" "}
                       <strong className="font-mono">chrome://extensions</strong>{" "}
                       <em>
                         (atau{" "}
-                        <strong className="font-mono">edge://extensions</strong>{" "}
-                        jika memakai Edge)
+                        <strong className="font-mono">edge://extensions</strong>)
                       </em>{" "}
                       lalu tekan{" "}
                       <kbd className="rounded border border-slate-400 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-black dark:border-slate-600 dark:bg-slate-800 dark:text-white">
                         Enter
                       </kbd>
+                      , nyalakan <strong>Developer mode</strong> di pojok kanan
+                      atas, klik <strong>Load unpacked</strong> lalu pilih
+                      folder{" "}
+                      <strong className="font-mono">sisnaker-token-helper</strong>
                       .
                     </li>
                     <li>
-                      Aktifkan saklar{" "}
-                      <strong>Developer mode / Mode pengembang</strong> di{" "}
-                      <strong>pojok kanan atas</strong>.
-                    </li>
-                    <li>
-                      Klik tombol <strong>Load unpacked</strong> di{" "}
-                      <strong>pojok kiri atas</strong>, lalu pilih folder{" "}
-                      <strong className="font-mono">sisnaker-token-helper</strong>{" "}
-                      yang sudah diekstrak.
+                      <strong>Mozilla Firefox:</strong> Buka tab baru, ketik{" "}
+                      <strong className="font-mono">
+                        about:debugging#/runtime/this-firefox
+                      </strong>{" "}
+                      lalu tekan{" "}
+                      <kbd className="rounded border border-slate-400 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-black dark:border-slate-600 dark:bg-slate-800 dark:text-white">
+                        Enter
+                      </kbd>
+                      , klik <strong>Load Temporary Add-on...</strong> lalu
+                      pilih file <strong className="font-mono">manifest.json</strong>{" "}
+                      di dalam folder{" "}
+                      <strong className="font-mono">sisnaker-token-helper</strong>
+                      .
                     </li>
                     <li>
                       <em>(Disarankan)</em> Klik ikon{" "}

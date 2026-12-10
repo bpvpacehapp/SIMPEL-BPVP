@@ -11,6 +11,7 @@ export type MenuKey =
   | "pelatihan.instruktur_outsourcing"
   | "pelatihan.lokasi_pelatihan"
   | "pelatihan.peserta_daftar_ulang"
+  | "pelatihan.tes_pelatihan"
   | "administrasi.users"
   | "administrasi.logs";
 
@@ -160,6 +161,21 @@ export const APP_MENUS: AppMenuDefinition[] = [
     href: "/pelatihan/peserta-daftar-ulang",
     description:
       "Data peserta yang telah melakukan daftar ulang berdasarkan paket dan program pelatihan.",
+    configurable: true,
+    defaultByRole: {
+      SUPER_ADMIN: true,
+      ADMIN: true,
+      ADMIN_SUB_UNIT: false,
+      USER: false,
+    },
+  },
+  {
+    key: "pelatihan.tes_pelatihan",
+    label: "Tes Pelatihan",
+    group: "Pelatihan",
+    href: "/pelatihan/tes-pelatihan",
+    description:
+      "Manajemen jadwal tes online, upload bank soal per paket pelatihan, dan evaluasi nilai peserta.",
     configurable: true,
     defaultByRole: {
       SUPER_ADMIN: true,
